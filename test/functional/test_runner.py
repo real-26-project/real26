@@ -105,6 +105,7 @@ BASE_SCRIPTS = [
     'feature_real26_asert.py',
     'feature_real26_asert_pq.py',
     'feature_real26_asert_pq.py --compartilhado',
+    'feature_real26_asert_pq.py --piso',
     # Special scripts that are "expanded" later
     TOOL_BENCH_SANITY_CHECK,
     # Scripts that are run by default.

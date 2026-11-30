@@ -11,7 +11,8 @@ import sys
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
 
-from no_real26 import NoReal26, SenhaIncorreta
+from no_real26 import EnderecosEsgotados, NoReal26, SenhaIncorreta
+from recuperacao import decodificar, gerar_frase
 
 
 def impedir_wsl(evento, dados):
@@ -48,7 +49,10 @@ def testar(binarios, pasta, porta):
         assert "origem" in no.rpc("listwallets")
         no.backup(str(backup))
         no.sair()
-        destino = no.criar(senha_destino, "destino")
+        frase = gerar_frase()
+        destino_principal = no.criar(senha_destino, "destino", entropia=decodificar(frase))
+        destino = no.novo_endereco(senha_destino)
+        assert destino != destino_principal and no.estado()["bloqueada"]
         no.sair()
         no.abrir("origem", senha)
 
@@ -69,6 +73,16 @@ def testar(binarios, pasta, porta):
         no.abrir("destino", senha_destino)
         tx = no.rpc("gettransaction", txid, carteira=True)
         assert tx["confirmations"] == 1 and tx["amount"] == 1
+        no.sair()
+        assert no.criar(senha_destino, "frase", entropia=decodificar(frase), recuperar=True) == destino_principal
+        assert no.rpc("gettransaction", txid, carteira=True)["amount"] == 1
+        assert no.receber() == destino_principal and no.estado()["bloqueada"]
+        try:
+            no.novo_endereco(senha_destino)
+        except EnderecosEsgotados:
+            assert no.receber() == destino_principal and no.estado()["bloqueada"]
+        else:
+            raise AssertionError("A carteira restaurada emitiu um endereço fora da reserva.")
         no.sair()
         no.restaurar(str(backup), "recuperada")
         no.abrir("recuperada", senha)
@@ -110,11 +124,20 @@ def testar_partida_testnet(binarios, pasta):
             while not dados["pode_minerar"] and monotonic() < limite:
                 sleep(0.2)
                 dados = cliente.estado()
-            assert dados["altura"] == 0 and dados["sincronizando"] and dados["pode_minerar"]
-            cadeia = cliente.rpc("getblockchaininfo")
+            assert dados["altura"] == 0 and dados["pode_minerar"]
+            cadeia = {**cliente.rpc("getblockchaininfo"), "initialblockdownload": True}
             pares = cliente.pares_conectados()
+            assert cliente.rede_pronta_para_minerar(cadeia, pares)
             assert not cliente.rede_pronta_para_minerar({**cadeia, "headers": 1}, pares)
             assert not cliente.rede_pronta_para_minerar(cadeia, [{**pares[0], "presynced_headers": 1}])
+
+            ponta_antiga = {**cadeia, "blocks": 453, "headers": 453, "initialblockdownload": True}
+            par_atual = {**pares[0], "synced_headers": 453, "synced_blocks": 453}
+            assert cliente.rede_pronta_para_minerar(ponta_antiga, [par_atual])
+            assert not cliente.rede_pronta_para_minerar(ponta_antiga, [{**par_atual, "synced_blocks": 452}])
+            assert not cliente.rede_pronta_para_minerar(
+                ponta_antiga, [par_atual, {**par_atual, "presynced_headers": 454}]
+            )
 
             cliente.criar(token_urlsafe(24), "primeiro-bloco")
             modelo = cliente.rpc("getblocktemplate", {"rules": ["segwit"]})

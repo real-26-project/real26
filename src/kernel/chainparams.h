@@ -159,6 +159,7 @@ public:
         bool real26_dev{false};
         bool real26_refs{false};
         bool real26_asert{false};
+        bool real26_asert_floor{false};
         bool enforce_bip94{false};
     };
 

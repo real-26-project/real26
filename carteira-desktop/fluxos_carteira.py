@@ -2,10 +2,10 @@
 """Fluxos da carteira para abertura, pagamentos e recuperação."""
 
 import tkinter as tk
-from tkinter import filedialog
 
 from dialogos import SeletorCarteira
-from no_real26 import MINIMO_SENHA_NOVA, SenhaIncorreta
+from no_real26 import EnderecosEsgotados, MINIMO_SENHA_NOVA, SenhaIncorreta
+from recuperacao import decodificar, gerar_frase
 from tema import DOURADO, ERRO, FONTE, FUNDO, PAINEL, SUAVE, TEXTO, VERDE
 
 
@@ -14,6 +14,12 @@ ITENS_HISTORICO = 50
 
 class FluxosCarteira:
     def criar(self):
+        self.criar_com_frase()
+
+    def recuperar_frase(self):
+        self.criar_com_frase(recuperar=True)
+
+    def criar_com_frase(self, recuperar=False):
         nome = self.pedir(self.t("Criar carteira"), self.t("Nome da nova carteira"))
         if not nome:
             return
@@ -39,8 +45,32 @@ class FluxosCarteira:
             self.aviso(self.t("Senhas diferentes"), self.t("As senhas precisam coincidir."), cor=ERRO)
             return
 
+        if recuperar:
+            frase = self.pedir(self.t("Recuperar com 24 palavras"), self.t("Informe as 24 palavras"), show="●")
+            if not frase:
+                return
+        else:
+            frase = gerar_frase()
+            blocos = frase.split()
+            if not self.aviso(
+                self.t("Frase de recuperação"),
+                self.t("Guarde as 24 palavras na ordem exibida. Se copiar, cole apenas em um local seguro."),
+                confirmar=self.t("Já guardei"),
+                frase=frase,
+            ):
+                return
+            confirmada = self.pedir(self.t("Frase de recuperação"), self.t("Repita as 24 palavras na ordem"), show="●")
+            if not confirmada or confirmada.split() != blocos:
+                self.aviso(self.t("Frase de recuperação"), self.t("As palavras não coincidem."), cor=ERRO)
+                return
+        try:
+            entropia = decodificar(frase)
+        except ValueError as erro:
+            self.aviso(self.t("Frase de recuperação"), str(erro), cor=ERRO)
+            return
+
         def criar():
-            endereco = self.no.criar(senha, nome.strip())
+            endereco = self.no.criar(senha, nome.strip(), entropia=entropia, recuperar=recuperar)
             return self.ler_estado(), endereco
 
         def criada(resultado):
@@ -51,15 +81,54 @@ class FluxosCarteira:
         self.operacao(criar, criada)
 
     def abrir(self):
-        def escolher(nomes):
+        def escolher(historico):
+            nomes = [nome for nome, oculta in historico.items() if not oculta]
+            if historico and not nomes:
+                self.estado.config(text=self.t("Carteiras ocultas. Use a Zona de perigo para exibi-las."))
+                return
             if not nomes:
-                self.estado.config(text=self.t("Nenhuma carteira encontrada. Crie uma ou restaure um backup."))
+                self.estado.config(text=self.t("Nenhuma carteira encontrada. Crie uma ou recupere com 24 palavras."))
                 return
             nome = SeletorCarteira(self.janela, nomes, self.t).result
             if nome is not None:
                 self.pedir_senha_para_abrir(nome)
 
-        self.operacao(self.no.carteiras, escolher)
+        self.operacao(self.no.historico_carteiras, escolher)
+
+    def zona_de_perigo(self):
+        titulo = "Zona de perigo"
+
+        def escolher(historico):
+            if not historico:
+                self.aviso(self.t(titulo), self.t("Nenhuma carteira encontrada. Crie uma ou recupere com 24 palavras."))
+                return
+            rotulos = {
+                self.t("{0} (oculta)" if oculta else "{0} (visível)", nome): nome
+                for nome, oculta in historico.items()
+            }
+            escolha = SeletorCarteira(
+                self.janela, tuple(rotulos), self.t, titulo=titulo,
+                mensagem=self.t("Escolha uma carteira para ocultar ou voltar a exibir na lista de abertura."),
+            ).result
+            if escolha is None:
+                return
+            nome = rotulos[escolha]
+            ocultar = not historico[nome]
+            if ocultar and not self.aviso(
+                self.t(titulo),
+                self.t("Ocultar {0} da lista de abertura? O arquivo e os fundos serão preservados.", nome),
+                confirmar=self.t("Ocultar carteira"),
+                cor=ERRO,
+            ):
+                return
+            mensagem = "Carteira ocultada da lista." if ocultar else "Carteira visível na lista."
+            self.operacao(
+                lambda: self.no.alterar_historico(nome, ocultar),
+                lambda _: self.estado.config(text=self.t(mensagem)),
+                lambda _, erro: self.aviso(self.t(titulo), erro, cor=ERRO),
+            )
+
+        self.operacao(self.no.historico_carteiras, escolher)
 
     def pedir_senha_para_abrir(self, nome):
         senha = self.pedir(self.t("Abrir carteira"), self.t("Senha da carteira {0}", nome), show="●")
@@ -84,7 +153,26 @@ class FluxosCarteira:
         return self.no.estado(ITENS_HISTORICO)
 
     def receber(self):
-        self.operacao(self.no.receber, self.exibir_endereco)
+        senha = self.pedir(self.t("Receber REAL-26"), self.t("Senha da carteira"), show="●")
+        if not senha:
+            return
+
+        def obter():
+            try:
+                return self.no.novo_endereco(senha), False
+            except EnderecosEsgotados:
+                return self.no.receber(), True
+
+        def mostrar(resultado):
+            endereco, reutilizado = resultado
+            if reutilizado:
+                self.aviso(
+                    self.t("Receber REAL-26"),
+                    self.t("A carteira usará o endereço principal porque os 16 endereços já foram reservados."),
+                )
+            self.exibir_endereco(endereco)
+
+        self.operacao(obter, mostrar)
 
     def exibir_endereco(self, endereco, atualizar=False):
         janela = tk.Toplevel(self.janela)
@@ -193,40 +281,3 @@ class FluxosCarteira:
             mensagem += "\n\n" + self.t(aviso)
         self.aviso(self.t("Pagamento submetido"), mensagem, cor=DOURADO if aviso else VERDE)
         self.operacao(self.ler_estado, self.atualizar)
-
-    def backup(self):
-        caminho = filedialog.asksaveasfilename(
-            parent=self.janela,
-            title=self.t("Salvar backup criptografado"),
-            defaultextension=".dat",
-            initialfile="real26-backup.dat",
-        )
-        if caminho:
-            self.operacao(
-                lambda: self.no.backup(caminho),
-                lambda _: self.aviso(
-                    self.t("Backup salvo"),
-                    self.t("O backup criptografado passou pela verificação de integridade."),
-                    cor=VERDE,
-                ),
-                lambda _, mensagem: self.aviso(self.t("Falha ao salvar backup"), mensagem, cor=ERRO),
-            )
-
-    def restaurar(self):
-        caminho = filedialog.askopenfilename(parent=self.janela, title=self.t("Abrir backup REAL-26"))
-        if caminho:
-            nome = self.pedir(self.t("Restaurar backup"), self.t("Nome para a carteira restaurada"))
-            if nome and nome.strip():
-                nome = nome.strip()
-
-                def restaurada(_):
-                    self.estado.config(
-                        text=self.t("Backup restaurado. Informe a senha original para abrir a carteira.")
-                    )
-                    self.pedir_senha_para_abrir(nome)
-
-                self.operacao(
-                    lambda: self.no.restaurar(caminho, nome),
-                    restaurada,
-                    lambda _, mensagem: self.aviso(self.t("Falha ao restaurar backup"), mensagem, cor=ERRO),
-                )

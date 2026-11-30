@@ -95,6 +95,7 @@ struct Params {
     int64_t real26_asert_half_life{0};
     int real26_asert_anchor_height{0};
     uint32_t real26_asert_initial_bits{0};
+    uint32_t real26_asert_floor_bits{0};
     CAmount nInitialSubsidy{50 * COIN};
     int nSubsidyHalvingInterval;
     /**

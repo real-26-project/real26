@@ -11,15 +11,18 @@ from test_framework.util import append_config, assert_equal, assert_raises_rpc_e
 
 
 GENESE = "0145759a8518385c134aa276159d91dc321a6cbd958156b617ce5845bad9fad8"
-GENESE_TESTNET = "0000058319331d5a63c4d88f6338cce3b9deb43110246e701b4508dc4c15b2c2"
-TEMPO_TESTNET = 1795132800
+GENESE_TESTNET = "0000002216374c79ebaf24f2070908062cbf05f69091c72e92acdd782f61efc7"
+TEMPO_TESTNET = 1796036400
 BITS_TESTNET = 0x1C10E331
+BITS_PISO = 0x1D00FFFF
 REGRAS = {"rules": ["segwit"]}
 
 
 class Real26AsertPQ(BitcoinTestFramework):
     def add_options(self, parser):
-        parser.add_argument("--compartilhado", action="store_true", help="Executa o teste na testnet ASERT.")
+        modos = parser.add_mutually_exclusive_group()
+        modos.add_argument("--piso", action="store_true", help="Executa o teste no laboratório com piso de dificuldade 1.")
+        modos.add_argument("--compartilhado", action="store_true", help="Executa o teste na testnet ASERT.")
 
     def set_test_params(self):
         if self.options.compartilhado:
@@ -38,11 +41,18 @@ class Real26AsertPQ(BitcoinTestFramework):
         for node in self.nodes:
             if self.options.compartilhado:
                 append_config(node.datadir_path, ["real26test=1", "real26testrefs=1", "real26testasert=1"])
-                node.chain = "real26testasert-v2"
+                node.chain = "real26testasert-v3"
             else:
                 append_config(node.datadir_path, ["real26asert=1", "real26dev=1"])
                 node.chain = "real26asert-pq"
+                if self.options.piso:
+                    append_config(node.datadir_path, ["real26asertfloor=1"])
+                    node.chain = "real26asert-piso"
         if self.options.compartilhado:
+            self.nodes[0].assert_start_raises_init_error(
+                extra_args=["-real26testrefs=0"],
+                expected_msg="Error: -real26testasert requer -testnet4 -real26test -real26testrefs e exclui -real26ensaio.",
+            )
             self.start_nodes([[*node.extra_args, f"-mocktime={TEMPO_TESTNET + 6 * 86400}"] for node in self.nodes])
         else:
             self.start_nodes()
@@ -53,7 +63,7 @@ class Real26AsertPQ(BitcoinTestFramework):
         primeiro, segundo, validador = self.nodes
         compartilhado = self.options.compartilhado
         genese = GENESE_TESTNET if compartilhado else GENESE
-        prefixo = "r26s1z" if compartilhado else "r26ap1z"
+        prefixo = "r26v1z" if compartilhado else "r26ap1z"
         t0 = primeiro.getblockheader(genese)["time"]
         horario = t0
         carteiras, premios = [], []
@@ -71,6 +81,21 @@ class Real26AsertPQ(BitcoinTestFramework):
             premios.append(bytes.fromhex(node.validateaddress(endereco)["scriptPubKey"]))
             if not compartilhado:
                 node.setmocktime(t0 + 16 * 3600)
+
+        if self.options.piso:
+            self.log.info("Verificando o piso e a rejeição de um bloco no alvo anterior")
+            modelo = primeiro.getblocktemplate(REGRAS)
+            assert_equal(modelo["height"], 1)
+            assert_equal(int(modelo["bits"], 16), BITS_PISO)
+            coinbase = create_coinbase(1, script_pubkey=premios[0], nValue=0)
+            coinbase.vout[0].nValue = modelo["coinbasevalue"]
+            bloco = create_block(coinbase=coinbase, tmpl=modelo)
+            add_witness_commitment(bloco)
+            proposta = {**REGRAS, "mode": "proposal"}
+            assert_equal(validador.getblocktemplate({**proposta, "data": bloco.serialize().hex()}), None)
+            bloco.nBits = BITS_INICIAIS
+            assert_equal(validador.getblocktemplate({**proposta, "data": bloco.serialize().hex()}), "bad-diffbits")
+            return
 
         if compartilhado:
             self.log.info("Verificando o alvo de lançamento seis dias após o gênese")

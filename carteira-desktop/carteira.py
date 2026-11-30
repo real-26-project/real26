@@ -36,6 +36,7 @@ class Carteira(FluxosCarteira):
         self.idioma = carregar_idioma()
         self.executor = ThreadPoolExecutor(max_workers=1)
         self.tarefa = None
+        self.limpar_frase_copiada = None
         self.tarefa_silenciosa = False
         self.dados = {}
         self.ultima_atividade = None
@@ -46,7 +47,7 @@ class Carteira(FluxosCarteira):
         self.limite_cpu = min(process_cpu_count() or 1, 61)
         titulo = self.t("REAL-26 | Carteira nativa") if no.nativo else self.t("REAL-26 | Carteira")
         if self.compartilhado:
-            titulo = f"REAL-26 | {self.t('Teste compartilhado')}"
+            titulo = f"REAL-26 | {self.t('Teste compartilhado')} (v3)"
         janela.title(titulo)
         janela.iconbitmap(default=str(ARTES / "real26.ico"))
         janela.configure(bg=FUNDO)
@@ -141,6 +142,8 @@ class Carteira(FluxosCarteira):
         redesenhar(hwnd, None, None, 0x0401)
 
     def fechar(self):
+        if self.limpar_frase_copiada is not None:
+            self.limpar_frase_copiada()
         self.minerador.encerrar()
         if self.no.nativo:
             self.executor.submit(self.encerrar_no_nativo)
@@ -178,7 +181,7 @@ class Carteira(FluxosCarteira):
             highlightcolor=DOURADO,
         )
 
-    def aviso(self, titulo, mensagem, *, pai=None, cor=DOURADO, confirmar=None):
+    def aviso(self, titulo, mensagem, *, pai=None, cor=DOURADO, confirmar=None, frase=None):
         pai = self.janela if pai is None else pai
         anterior = pai.grab_current()
         foco = pai.focus_get()
@@ -198,6 +201,14 @@ class Carteira(FluxosCarteira):
         tk.Frame(janela, bg=cor, height=3).pack(fill="x")
         self.texto(janela, titulo, cor=cor, tamanho=19, peso="bold").pack(anchor="w", padx=24, pady=(18, 8))
         self.texto(janela, mensagem, justify="left", wraplength=420).pack(anchor="w", padx=24)
+        if frase is not None:
+            grade = tk.Frame(janela, bg=PAINEL)
+            grade.pack(anchor="w", padx=24, pady=(12, 0))
+            for indice, palavra in enumerate(frase.split()):
+                coluna, linha = divmod(indice, 8)
+                self.texto(grade, f"{indice + 1}-{palavra}").grid(
+                    row=linha, column=coluna, sticky="w", padx=(0, 22), pady=2
+                )
         acoes = tk.Frame(janela, bg=PAINEL)
         acoes.pack(fill="x", padx=24, pady=20)
         principal = self.botao(acoes, confirmar or "OK", lambda: fechar(True), True)
@@ -206,9 +217,43 @@ class Carteira(FluxosCarteira):
         if confirmar:
             foco_inicial = self.botao(acoes, self.t("Cancelar"), fechar)
             foco_inicial.pack(side="right", padx=(0, 8))
+        copiar = None
+        if frase is not None:
+            prazo = None
+
+            def limpar_frase():
+                nonlocal prazo
+                prazo = None
+                if self.limpar_frase_copiada is limpar_frase:
+                    self.limpar_frase_copiada = None
+                try:
+                    if self.janela.clipboard_get() == frase:
+                        self.janela.clipboard_clear()
+                except tk.TclError:
+                    pass  # A área de transferência pode estar vazia ou conter outro formato.
+
+            def copiar_frase():
+                nonlocal prazo
+                self.copiar(frase)
+                if prazo is not None:
+                    self.janela.after_cancel(prazo)
+                prazo = self.janela.after(60_000, limpar_frase)
+                self.limpar_frase_copiada = limpar_frase
+                copiar.configure(text=self.t("Palavras copiadas"))
+
+            copiar = self.botao(acoes, self.t("Copiar 24 palavras"), copiar_frase)
+            copiar.pack(side="left", padx=(0, 12))
+
+        def confirmar_entrada(_):
+            if copiar is not None and janela.focus_get() is copiar:
+                copiar.invoke()
+            else:
+                fechar(janela.focus_get() is principal)
+            return "break"
+
         janela.protocol("WM_DELETE_WINDOW", fechar)
         janela.bind("<Escape>", lambda _: fechar())
-        janela.bind("<Return>", lambda _: fechar(janela.focus_get() is principal))
+        janela.bind("<Return>", confirmar_entrada)
         janela.update_idletasks()
         x = pai.winfo_rootx() + (pai.winfo_width() - janela.winfo_reqwidth()) // 2
         y = pai.winfo_rooty() + (pai.winfo_height() - janela.winfo_reqheight()) // 2
@@ -250,23 +295,25 @@ class Carteira(FluxosCarteira):
             ("abrir", self.t("Abrir carteira"), self.abrir),
             ("receber", self.t("Receber"), self.receber),
             ("enviar", self.t("Enviar"), self.enviar),
-            ("backup", self.t("Fazer backup"), self.backup),
-            ("restaurar", self.t("Restaurar backup"), self.restaurar),
-            ("sair", self.t("Sair da carteira"), self.sair),
+            ("recuperar_frase", self.t("Recuperar com 24 palavras"), self.recuperar_frase),
+            ("zona_de_perigo", self.t("Zona de perigo"), self.zona_de_perigo),
         ):
             b = self.botao(lateral, titulo, comando)
             b.config(anchor="w")
             b.pack(fill="x", padx=18, pady=(6, 0))
             self.botoes[nome] = b
         if self.no.nativo:
-            titulo = "Teste isolado" if self.compartilhado else "Conectar à testnet"
-            alternar = self.abrir_perfil if self.compartilhado else self.abrir_teste_compartilhado
-            self.botao(lateral, self.t(titulo), alternar, destaque=not self.compartilhado).pack(
-                fill="x", padx=18, pady=(10, 0)
-            )
             if self.compartilhado:
                 self.botoes["adicionar_par"] = self.botao(lateral, self.t("Adicionar nó"), self.adicionar_par)
                 self.botoes["adicionar_par"].pack(fill="x", padx=18, pady=(6, 0))
+            else:
+                self.botao(lateral, self.t("Conectar à testnet"), self.abrir_teste_compartilhado, destaque=True).pack(
+                    fill="x", padx=18, pady=(10, 0)
+                )
+        sair = self.botao(lateral, self.t("Sair da carteira"), self.sair)
+        sair.config(anchor="w")
+        sair.pack(fill="x", padx=18, pady=(6, 0))
+        self.botoes["sair"] = sair
         painel_idioma = tk.Frame(lateral, bg=LATERAL)
         painel_idioma.pack(side="bottom", fill="x", padx=20, pady=(0, 13))
         self.texto(painel_idioma, self.t("Idioma"), fundo=LATERAL, cor=SUAVE, tamanho=10).pack(anchor="w")
@@ -431,7 +478,7 @@ class Carteira(FluxosCarteira):
         livre = self.tarefa is None or self.tarefa_silenciosa
         for nome, botao in self.botoes.items():
             disponivel = (
-                self.dados and livre and (not existe if nome in ("criar", "abrir", "restaurar") else existe)
+                self.dados and livre and (not existe if nome in ("criar", "abrir", "recuperar_frase", "zona_de_perigo") else existe)
             )
             if nome == "adicionar_par":
                 disponivel = self.dados and livre
@@ -583,9 +630,12 @@ class Carteira(FluxosCarteira):
             self.limite_atividades = ITENS_HISTORICO
         self.dados = dados
         if self.compartilhado:
-            status = "Sincronizando  ·  Pares: {1}" if dados["sincronizando"] else "Bloco {0}  ·  Pares: {1}"
-            if dados["sincronizando"] and dados["pode_minerar"]:
-                status = "Aguardando primeiro bloco  ·  Pares: {1}"
+            if not dados["pares"]:
+                status = "Aguardando conexão com outro nó"
+            elif dados["pode_minerar"]:
+                status = "Aguardando primeiro bloco  ·  Pares: {1}" if dados["altura"] == 0 else "Bloco {0}  ·  Pares: {1}"
+            else:
+                status = "Sincronizando  ·  Pares: {1}"
             self.estado_no.config(
                 text=self.t(status, dados["altura"], dados["pares"]),
                 fg=VERDE if dados["pode_minerar"] else DOURADO,
@@ -637,7 +687,7 @@ class Carteira(FluxosCarteira):
         self.tabela.yview_moveto(linha_visivel / max(1, len(transacoes)))
         self.estado.config(
             text=(
-                self.t("Abra uma carteira, crie outra ou restaure um backup.")
+                self.t("Abra uma carteira, crie outra ou recupere com 24 palavras.")
                 if saldos is None
                 else self.t("{0} atividades  ·  Clique duplo para copiar o ID.", len(transacoes))
                 if transacoes

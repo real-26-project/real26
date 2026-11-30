@@ -29,6 +29,7 @@ GENESE = "26df5874074ef2b195f095a7f38d13db0dbf22e11b4ab1b22d881303fc408905"
 FORMATO = b"REAL26-CARTEIRA-2"
 TAM_PUBLICA = 1952
 TAM_PRIVADA = 4032
+ENDERECOS_POR_RAMO_V1 = 16
 TAM_ENVELOPE = len(FORMATO) + 16 + 12 + TAM_PUBLICA + TAM_PRIVADA + 16
 
 
@@ -48,13 +49,46 @@ def executar_assinador(assinador, comando, dados=None):
         raise ValueError(detalhe or "O assinador local falhou.") from erro
 
 
-def criar_carteira(arquivo, senha, assinador, *, frase=None):
+def semente_endereco(entropia, ramo, indice):
+    """Deriva uma chave de teste com domínios separados para recebimento e troco."""
+    if len(entropia) != 32 or ramo not in (0, 1) or not 0 <= indice < ENDERECOS_POR_RAMO_V1:
+        raise ValueError("Entropia, ramo ou índice de endereço inválido.")
+    caminho = struct.pack(">BI", ramo, indice)
+    return hashlib.shake_256(b"REAL26/MLDSA65/AddressSeed/v1\x00" + caminho + entropia).digest(32)
+
+
+def descobrir_saidas(frase, assinador, scantxoutset):
+    """Busca as saídas não gastas em todos os endereços do formato experimental v1."""
+    entropia = decodificar_frase(frase)
+    caminhos_por_script = {}
+    descritores = []
+    for ramo in (0, 1):
+        for indice in range(ENDERECOS_POR_RAMO_V1):
+            publica = executar_assinador(assinador, "derivar-publica-v1", semente_endereco(entropia, ramo, indice))
+            if len(publica) != TAM_PUBLICA:
+                raise ValueError("O assinador retornou uma chave pública inválida.")
+            script = "5220" + compromisso(publica).hex()
+            caminhos_por_script[script] = (ramo, indice)
+            descritores.append(f"addr({endereco(publica)})")
+
+    pesquisa = scantxoutset("start", descritores)
+    if not pesquisa["success"]:
+        raise ValueError("A busca de saldos da frase foi interrompida.")
+    return [(caminhos_por_script[saida["scriptPubKey"]], saida) for saida in pesquisa["unspents"]]
+
+
+def criar_carteira(arquivo, senha, assinador, *, frase=None, caminho=None):
     dados = serializar_senha(senha)
     if frase is None:
+        if caminho is not None:
+            raise ValueError("A derivação de endereços exige a frase de recuperação.")
         resposta = executar_assinador(assinador, "criar-carteira", dados)
     else:
         entropia = decodificar_frase(frase)
-        semente = hashlib.shake_256(b"REAL26/MLDSA65/WalletSeed/v1\x00" + entropia).digest(32)
+        if caminho is None:
+            semente = hashlib.shake_256(b"REAL26/MLDSA65/WalletSeed/v1\x00" + entropia).digest(32)
+        else:
+            semente = semente_endereco(entropia, *caminho)
         resposta = executar_assinador(assinador, "restaurar-carteira-v1", dados + semente)
     publica, envelope = resposta[:TAM_PUBLICA], resposta[TAM_PUBLICA:]
     validar_envelope(envelope)
