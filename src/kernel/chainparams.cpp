@@ -471,11 +471,12 @@ public:
                 // O tempo entre o gênese e o primeiro bloco não altera a dificuldade inicial.
                 consensus.real26_asert_anchor_height = 1;
                 consensus.real26_asert_initial_bits = 0x1c10e331;
+                consensus.real26_asert_floor_bits = 0x1d00ffff;
                 consensus.enforce_BIP94 = false;
                 consensus.nInitialSubsidy = 25 * COIN;
                 consensus.nSubsidyHalvingInterval = 420'000;
-                genesis = CreateGenesisBlock("REAL-26 | Testnet compartilhada ASERT ML-DSA-65",
-                                             CScript() << OP_RETURN, 1795132800, 2927368, 0x1e07ffff, 1, 0);
+                genesis = CreateGenesisBlock("REAL-26 | Testnet ASERT v3 | Piso de dificuldade 1",
+                                             CScript() << OP_RETURN, 1796036400, 577198, 0x1e07ffff, 1, 0);
                 assert(genesis.GetHash() == REAL26_TEST_ASERT_GENESIS);
             } else if (opts.real26_ensaio) {
                 consensus.nInitialSubsidy = 25 * COIN;
@@ -509,7 +510,7 @@ public:
                 nDefaultPort = 29794;
             }
             if (opts.real26_test_asert) {
-                pchMessageStart = {0xb4, 0x93, 0xd5, 0xa8};
+                pchMessageStart = {0xb4, 0x93, 0xd5, 0xa9};
                 nDefaultPort = 29838;
             }
             m_assumed_blockchain_size = 0;
@@ -518,7 +519,7 @@ public:
             vFixedSeeds.clear();
             m_assumeutxo_data.clear();
             chainTxData = {};
-            bech32_hrp = opts.real26_test_asert ? "r26s" : opts.real26_ensaio ? "r26e" : opts.real26_test_refs ? "r26tr" : "r26t";
+            bech32_hrp = opts.real26_test_asert ? "r26v" : opts.real26_ensaio ? "r26e" : opts.real26_test_refs ? "r26tr" : "r26t";
             base58Prefixes[PUBKEY_ADDRESS] = {65};
             base58Prefixes[SCRIPT_ADDRESS] = {123};
             base58Prefixes[SECRET_KEY] = {193};
@@ -777,6 +778,12 @@ public:
             pchMessageStart = {0xb4, 0x93, 0xd5, 0xa5};
             nDefaultPort = 29836;
             bech32_hrp = "r26ap";
+            if (opts.real26_asert_floor) {
+                // O gênese de laboratório é pré-minerado. O piso vale a partir do bloco 1.
+                consensus.real26_asert_floor_bits = 0x1d00ffff;
+                pchMessageStart = {0xb4, 0x93, 0xd5, 0xa6};
+                nDefaultPort = 29840;
+            }
         } else if (opts.real26_dev) {
             consensus.real26_mldsa65 = true;
             // O gênese de desenvolvimento tem uma saída OP_RETURN de valor zero.

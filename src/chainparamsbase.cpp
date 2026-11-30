@@ -23,6 +23,7 @@ void SetupChainParamsBaseOptions(ArgsManager& argsman)
     argsman.AddArg("-real26testrefs", "Usa a testnet REAL-26 com referências ML-DSA-65. Requer -testnet4 -real26test.", ArgsManager::ALLOW_ANY, OptionsCategory::CHAINPARAMS);
     argsman.AddArg("-real26refs", "Habilita o laboratório de referências ML-DSA-65. Requer -regtest -real26dev.", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::CHAINPARAMS);
     argsman.AddArg("-real26dev", "Usa a rede de desenvolvimento isolada da REAL-26. Requer -regtest.", ArgsManager::ALLOW_ANY, OptionsCategory::CHAINPARAMS);
+    argsman.AddArg("-real26asertfloor", "Testa o piso de dificuldade 1 em um laboratório isolado. Requer -regtest -real26dev -real26asert.", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::CHAINPARAMS);
     argsman.AddArg("-real26asert", "Usa o laboratório de prova de trabalho ASERT. Requer -regtest.", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::CHAINPARAMS);
     argsman.AddArg("-testactivationheight=name@height.", "Set the activation height of 'name' (segwit, bip34, dersig, cltv, csv). (test-only)", ArgsManager::ALLOW_ANY | ArgsManager::DEBUG_ONLY, OptionsCategory::DEBUG_TEST);
     argsman.AddArg("-testnet", "Use the testnet3 chain. Equivalent to -chain=test. Support for testnet3 is deprecated and will be removed in an upcoming release. Consider moving to testnet4 now by using -testnet4.", ArgsManager::ALLOW_ANY, OptionsCategory::CHAINPARAMS);
@@ -81,6 +82,10 @@ void SelectBaseParams(const ChainType chain)
     if (real26_asert && (chain != ChainType::REGTEST || real26_refs || real26_test || real26_test_refs || real26_ensaio)) {
         throw std::runtime_error("-real26asert requer -regtest. Use -real26dev para habilitar ML-DSA-65 no laboratório.");
     }
+    const bool real26_asert_floor = gArgs.GetBoolArg("-real26asertfloor", false);
+    if (real26_asert_floor && (!real26_asert || !real26_dev)) {
+        throw std::runtime_error("-real26asertfloor requer -regtest -real26dev -real26asert.");
+    }
     if (real26_ensaio && !real26_test_refs) {
         throw std::runtime_error("-real26ensaio requer -testnet4 -real26test -real26testrefs.");
     }
@@ -99,6 +104,10 @@ void SelectBaseParams(const ChainType chain)
 #ifndef REAL26_EXPERIMENTAL_MLDSA65
         if (real26_dev) throw std::runtime_error("Esta compilação não inclui o suporte ML-DSA-65 exigido por -real26dev.");
 #endif
+        if (real26_asert_floor) {
+            globalChainBaseParams = std::make_unique<CBaseChainParams>("real26asert-piso", 29839);
+            return;
+        }
         globalChainBaseParams = real26_dev ? std::make_unique<CBaseChainParams>("real26asert-pq", 29835)
                                           : std::make_unique<CBaseChainParams>("real26asert-lab", 29833);
         return;
@@ -118,7 +127,7 @@ void SelectBaseParams(const ChainType chain)
             return;
         }
         if (real26_test_asert) {
-            globalChainBaseParams = std::make_unique<CBaseChainParams>("real26testasert-v2", 29837);
+            globalChainBaseParams = std::make_unique<CBaseChainParams>("real26testasert-v3", 29837);
             return;
         }
         globalChainBaseParams = real26_test_refs ? std::make_unique<CBaseChainParams>("real26testrefs", 29783)

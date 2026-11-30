@@ -1135,6 +1135,8 @@ RPCMethod abortrescan();
 
 #ifdef REAL26_EXPERIMENTAL_MLDSA65
 RPCMethod getreal26address();
+RPCMethod listreal26addresses();
+RPCMethod initreal26seed();
 RPCMethod sendreal26();
 RPCMethod sendreal26many();
 RPCMethod verifyreal26passphrase();
@@ -1145,6 +1147,8 @@ std::span<const CRPCCommand> GetWalletRPCCommands()
     static const CRPCCommand commands[]{
 #ifdef REAL26_EXPERIMENTAL_MLDSA65
         {"wallet", &getreal26address},
+        {"wallet", &listreal26addresses},
+        {"wallet", &initreal26seed},
         {"wallet", &sendreal26},
         {"wallet", &sendreal26many},
         {"wallet", &verifyreal26passphrase},

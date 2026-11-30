@@ -34,6 +34,7 @@ esperados = {
     "feature_real26_asert.py",
     "feature_real26_asert_pq.py",
     "feature_real26_asert_pq.py --compartilhado",
+    "feature_real26_asert_pq.py --piso",
     "feature_real26_testnet.py",
     "feature_real26_testnet.py --refs",
     "feature_real26_testnet.py --ensaio",

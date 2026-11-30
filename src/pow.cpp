@@ -45,7 +45,12 @@ static unsigned int Real26AsertTarget(const CBlockIndex& ultimo, const Consensus
     const uint32_t fator = 65536 + ((195766423245049ULL * fracao +
         971821376ULL * fracao * fracao + 5127ULL * fracao * fracao * fracao + (1ULL << 47)) >> 48);
 
-    const arith_uint256 limite = UintToArith256(params.powLimit);
+    arith_uint256 limite = UintToArith256(params.powLimit);
+    if (params.real26_asert_floor_bits != 0) {
+        arith_uint256 alvo_maximo;
+        alvo_maximo.SetCompact(params.real26_asert_floor_bits);
+        limite = std::min(limite, alvo_maximo);
+    }
     arith_uint256 alvo;
     alvo.SetCompact(ancora.nBits);
     // O alvo inicial da rede permite dividir antes da multiplicação sem arredondar.

@@ -80,6 +80,70 @@ class Real26Regtest(BitcoinTestFramework):
         assert_equal(bitcoin.getblock(bloco_bitcoin, 2)["tx"][0]["vout"][0]["scriptPubKey"]["hex"], "51")
         self.testar_gasto(minerador, par)
         self.testar_carteira_core(minerador, par)
+        self.testar_descoberta_por_frase(minerador)
+
+    def testar_descoberta_por_frase(self, minerador):
+        from experimentos.mldsa65 import carteira
+
+        ambiente = self.config["environment"]
+        ferramenta = Path(ambiente["BUILDDIR"]) / "bin" / ("real26_mldsa65_sign_test" + ambiente["EXEEXT"])
+        raiz = Path(self.options.tmpdir)
+        original = raiz / "origem-varios-enderecos"
+        recuperada = raiz / "recuperacao-varios-enderecos"
+        original.mkdir()
+        recuperada.mkdir()
+        frase = carteira.gerar_frase()
+        caminhos = ((0, 0), (0, 15), (1, 0))
+        blocos = set()
+
+        for ramo, indice in caminhos:
+            publica = carteira.criar_carteira(
+                original / f"{ramo}-{indice}", "senha de teste original", ferramenta,
+                frase=frase, caminho=(ramo, indice),
+            )
+            descritor = minerador.getdescriptorinfo(f"raw(5220{carteira.compromisso(publica).hex()})")["descriptor"]
+            [bloco] = self.generatetodescriptor(minerador, 1, descritor, sync_fun=self.no_op)
+            blocos.add(minerador.getblock(bloco)["tx"][0])
+
+        achados = carteira.descobrir_saidas(frase, ferramenta, minerador.scantxoutset)
+        assert_equal({caminho for caminho, _ in achados}, set(caminhos))
+        assert_equal({saida["txid"] for _, saida in achados}, blocos)
+        [(caminho_troco, saida)] = [(c, s) for c, s in achados if c[0] == 1]
+        arquivo_troco = recuperada / "troco"
+        senha = "senha de teste para a recuperacao"
+        publica_troco = carteira.criar_carteira(
+            arquivo_troco, senha, ferramenta, frase=frase, caminho=caminho_troco
+        )
+        script_troco = b"\x52\x20" + carteira.compromisso(publica_troco)
+        assert_equal(script_troco.hex(), saida["scriptPubKey"])
+        premio = minerador.getdescriptorinfo(f"raw({SCRIPT_MINERACAO.hex()})")["descriptor"]
+        self.generatetodescriptor(minerador, 100, premio, sync_fun=self.no_op)
+        valor = int(saida["amount"] * COIN)
+        tx = CTransaction()
+        tx.version = 2
+        tx.vin = [CTxIn(COutPoint(int(saida["txid"], 16), saida["vout"]))]
+        tx.vout = [CTxOut(valor - 10_000, SCRIPT_MINERACAO)]
+        carteira.assinar_com_arquivo(tx, [CTxOut(valor, script_troco)], arquivo_troco, senha, ferramenta)
+        txid = minerador.sendrawtransaction(tx.serialize().hex())
+        [confirmacao] = self.generatetodescriptor(minerador, 1, premio, sync_fun=self.no_op)
+        assert txid in minerador.getblock(confirmacao)["tx"]
+
+        minerador.createwallet("frase-recuperada", passphrase=senha)
+        nativa = minerador.get_wallet_rpc("frase-recuperada")
+        entropia = carteira.decodificar_frase(frase).hex()
+        endereco = nativa.initreal26seed(entropia, senha, True)
+        nativa.walletpassphrase(senha, 60)
+        nativa.rescanblockchain(0)
+        nativa.walletlock()
+        assert_equal(len(nativa.listreal26addresses()), 17)
+        recebimentos = {item["txid"] for item in nativa.listunspent(1)}
+        assert_equal(len(blocos & recebimentos), 2)
+        gasto = nativa.sendreal26(endereco, Decimal("1"), Decimal("0.0001"), senha)
+        [confirmado] = self.generatetodescriptor(minerador, 1, premio, sync_fun=self.no_op)
+        assert gasto in minerador.getblock(confirmado)["tx"]
+        assert_raises_rpc_error(-4, "Todos os endereços", nativa.getreal26address, senha)
+        assert_raises(ValueError, carteira.semente_endereco, bytes(32), 2, 0)
+        assert_raises(ValueError, carteira.semente_endereco, bytes(32), 0, carteira.ENDERECOS_POR_RAMO_V1)
 
     def testar_gasto(self, minerador, par):
         ambiente = self.config["environment"]
@@ -99,6 +163,7 @@ class Real26Regtest(BitcoinTestFramework):
         assert_equal(bytes(carteira.decodificar_frase(vetor)), bytes(32))
         publica_vetor = carteira.criar_carteira(arquivo.with_suffix(".vetor"), senha, ferramenta, frase=vetor)
         assert_equal(carteira.endereco(publica_vetor), VETOR_MLDSA65)
+
         assert_raises(ValueError, carteira.decodificar_frase, " ".join([vetor.split()[0]] * 24))
         assert_raises(ValueError, carteira.decodificar_frase, " ".join(["invalidword"] * 24))
         assert_raises(FileExistsError, carteira.criar_carteira, arquivo, senha, ferramenta)
@@ -138,7 +203,14 @@ class Real26Regtest(BitcoinTestFramework):
         assert_equal(publica_reaberta, publica)
         saidas = carteira.consultar_saidas(tx, cli, minerador.datadir_path)
         assert_equal(saidas[0].nValue, valor)
-        carteira.assinar_com_arquivo(tx, saidas, arquivo, senha, ferramenta)
+        # Entorno vazio e senha local diferente simulam a recuperação em outra instalação.
+        pasta_recuperada = Path(self.options.tmpdir) / "carteira-recuperada"
+        pasta_recuperada.mkdir()
+        restaurada = pasta_recuperada / "chaves"
+        senha_recuperada = "outra senha de teste sem valor real"
+        assert_equal(carteira.criar_carteira(restaurada, senha_recuperada, ferramenta, frase=frase), publica)
+        assert_equal(carteira.endereco(carteira.abrir_publica(restaurada, senha_recuperada, ferramenta)), endereco)
+        carteira.assinar_com_arquivo(tx, saidas, restaurada, senha_recuperada, ferramenta)
         assinatura = tx.wit.vtxinwit[0].scriptWitness.stack[0]
 
         # A mesma entrada financia dez pagamentos e uma saída de troco.

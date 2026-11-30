@@ -43,8 +43,25 @@ Criar carteira¦Create wallet¦Crear cartera
 Abrir carteira¦Open wallet¦Abrir cartera
 Receber¦Receive¦Recibir
 Enviar¦Send¦Enviar
-Fazer backup¦Back up wallet¦Crear copia de seguridad
-Restaurar backup¦Restore backup¦Restaurar copia
+Recuperar com 24 palavras¦Recover with 24 words¦Recuperar con 24 palabras
+Informe as 24 palavras¦Enter the 24 words¦Introduce las 24 palabras
+Frase de recuperação¦Recovery phrase¦Frase de recuperación
+Guarde as 24 palavras na ordem exibida. Se copiar, cole apenas em um local seguro.¦Save the 24 words in the order shown. If you copy them, paste them only in a secure place.¦Guarda las 24 palabras en el orden mostrado. Si las copias, pégalas solo en un lugar seguro.
+Já guardei¦I saved them¦Ya las guardé
+Copiar 24 palavras¦Copy 24 words¦Copiar 24 palabras
+Palavras copiadas¦Words copied¦Palabras copiadas
+Zona de perigo¦Danger zone¦Zona de peligro
+Carteiras ocultas. Use a Zona de perigo para exibi-las.¦Wallets are hidden. Use the Danger zone to show them.¦Hay carteras ocultas. Usa la Zona de peligro para mostrarlas.
+{0} (oculta)¦{0} (hidden)¦{0} (oculta)
+{0} (visível)¦{0} (visible)¦{0} (visible)
+Escolha uma carteira para ocultar ou voltar a exibir na lista de abertura.¦Select a wallet to hide or show in the wallet list.¦Selecciona una cartera para ocultarla o volver a mostrarla en la lista.
+Ocultar {0} da lista de abertura? O arquivo e os fundos serão preservados.¦Hide {0} from the wallet list? The wallet file and funds will be preserved.¦¿Ocultar {0} de la lista? Se conservarán el archivo de la cartera y los fondos.
+Ocultar carteira¦Hide wallet¦Ocultar cartera
+Carteira ocultada da lista.¦Wallet hidden from the list.¦Cartera oculta de la lista.
+Carteira visível na lista.¦Wallet visible in the list.¦Cartera visible en la lista.
+Saia da carteira antes de alterar sua exibição.¦Close the wallet before changing its visibility.¦Cierra la cartera antes de cambiar su visibilidad.
+Repita as 24 palavras na ordem¦Repeat the 24 words in order¦Repite las 24 palabras en orden
+As palavras não coincidem.¦The words do not match.¦Las palabras no coinciden.
 Sair da carteira¦Close wallet¦Cerrar cartera
 Conectar à testnet¦Connect to testnet¦Conectar a la testnet
 Adicionar nó¦Add node¦Añadir nodo
@@ -57,6 +74,7 @@ Falha ao abrir o perfil de teste¦Could not open test profile¦No se pudo abrir 
 Moedas de teste sem valor. A rede pode ser reiniciada.¦Test coins have no value. The network may be reset.¦Las monedas de prueba no tienen valor. La red puede reiniciarse.
 Teste compartilhado · ASERT¦Shared test · ASERT¦Prueba compartida · ASERT
 Bloco {0}  ·  Pares: {1}¦Block {0}  ·  Peers: {1}¦Bloque {0}  ·  Pares: {1}
+Aguardando conexão com outro nó¦Waiting for a peer connection¦Esperando conexión con otro nodo
 Sincronizando  ·  Pares: {1}¦Syncing  ·  Peers: {1}¦Sincronizando  ·  Pares: {1}
 Aguardando primeiro bloco  ·  Pares: {1}¦Waiting for first block  ·  Peers: {1}¦Esperando el primer bloque  ·  Pares: {1}
 A mineração compartilhada exige conexão com um par e sincronização.¦Shared mining requires a connected peer and a synchronized node.¦La minería compartida requiere un par conectado y un nodo sincronizado.
@@ -103,7 +121,7 @@ Recebido¦Received¦Recibido
 Minerado¦Mined¦Minado
 Recompensa¦Reward¦Recompensa
 Bloco órfão¦Orphan block¦Bloque huérfano
-Abra uma carteira, crie outra ou restaure um backup.¦Open, create or restore a wallet.¦Abre, crea o restaura una cartera.
+Abra uma carteira, crie outra ou recupere com 24 palavras.¦Open a wallet, create one, or recover with 24 words.¦Abre una cartera, crea otra o recupérala con 24 palabras.
 {0} atividades  ·  Clique duplo para copiar o ID.¦{0} entries  ·  Double-click to copy the ID.¦{0} registros  ·  Haz doble clic para copiar el identificador.
 Nenhuma transação nesta carteira.¦No transactions in this wallet.¦Esta cartera no tiene transacciones.
 Identificador copiado.¦Transaction ID copied.¦Identificador copiado.
@@ -114,7 +132,7 @@ Use pelo menos {0} caracteres. Uma frase longa e exclusiva é mais fácil de gua
 Repita a senha¦Repeat the password¦Repite la contraseña
 Senhas diferentes¦Passwords differ¦Las contraseñas son distintas
 As senhas precisam coincidir.¦The passwords must match.¦Las contraseñas deben coincidir.
-Nenhuma carteira encontrada. Crie uma ou restaure um backup.¦No wallets found. Create one or restore a backup.¦No se encontraron carteras. Crea una o restaura una copia.
+Nenhuma carteira encontrada. Crie uma ou recupere com 24 palavras.¦No wallets found. Create one or recover with 24 words.¦No se encontraron carteras. Crea una o recupérala con 24 palabras.
 Senha da carteira {0}¦Password for wallet {0}¦Contraseña de la cartera {0}
 Senha incorreta¦Incorrect password¦Contraseña incorrecta
 Falha ao abrir a carteira¦Could not open wallet¦No se pudo abrir la cartera
@@ -126,6 +144,7 @@ Enviar REAL-26¦Send REAL-26¦Enviar REAL-26
 Endereço do destinatário¦Recipient's address¦Dirección del destinatario
 Valor¦Amount¦Importe
 Senha da carteira¦Wallet password¦Contraseña de la cartera
+A carteira usará o endereço principal porque os 16 endereços já foram reservados.¦The wallet will use its primary address because all 16 addresses have been reserved.¦La cartera usará su dirección principal porque ya se reservaron las 16 direcciones.
 Confirmar envio de teste¦Confirm test payment¦Confirmar pago de prueba
 Rede de teste isolada¦Isolated test network¦Red de prueba aislada
 Rede de teste compartilhada¦Shared test network¦Red de prueba compartida
@@ -135,13 +154,6 @@ Falha no envio¦Payment failed¦No se pudo enviar el pago
 Conferir envio¦Review payment¦Revisar pago
 Identificador da transação:\n{0}¦Transaction ID:\n{0}¦Identificador de la transacción:\n{0}
 Pagamento submetido¦Payment submitted¦Pago enviado
-Salvar backup criptografado¦Save encrypted backup¦Guardar copia cifrada
-Backup salvo¦Backup saved¦Copia guardada
-O backup criptografado passou pela verificação de integridade.¦The encrypted backup passed the integrity check.¦La copia cifrada pasó la comprobación de integridad.
-Falha ao salvar backup¦Could not save backup¦No se pudo guardar la copia
-Abrir backup REAL-26¦Open REAL-26 backup¦Abrir copia de REAL-26
-Nome para a carteira restaurada¦Name for the restored wallet¦Nombre de la cartera restaurada
-Backup restaurado. Informe a senha original para abrir a carteira.¦Backup restored. Enter the original password to open the wallet.¦Copia restaurada. Introduce la contraseña original para abrir la cartera.
 A senha da carteira está incorreta. Digite-a novamente.¦The wallet password is incorrect. Enter it again.¦La contraseña de la cartera es incorrecta. Introdúcela otra vez.
 Saldo confirmado e maduro insuficiente para o valor e a taxa.¦Insufficient confirmed, mature funds for the amount and fee.¦Saldo confirmado y maduro insuficiente para el importe y la comisión.
 Informe um endereço ML-DSA-65 válido da rede selecionada.¦Enter a valid ML-DSA-65 address for the selected network.¦Introduce una dirección ML-DSA-65 válida de la red seleccionada.
@@ -158,7 +170,6 @@ A interface requer uma carteira criptografada.¦This app requires an encrypted w
 A interface só gera backups de carteiras criptografadas.¦Only encrypted wallets can be backed up in this app.¦Esta aplicación solo crea copias de carteras cifradas.
 O nó local não respondeu.¦The local node did not respond.¦El nodo local no respondió.
 O gênese do nó difere do gênese do perfil selecionado.¦The node's genesis block differs from the selected profile's.¦El bloque génesis del nodo difiere del perfil seleccionado.
-Falha ao restaurar backup¦Could not restore backup¦No se pudo restaurar la copia
 """
 
 CATALOGO = {}

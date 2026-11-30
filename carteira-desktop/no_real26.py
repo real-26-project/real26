@@ -2,6 +2,7 @@
 """Acesso local ao nó de ensaio, com autenticação pelo cookie do Core."""
 
 from decimal import Decimal, InvalidOperation, ROUND_CEILING
+from hashlib import sha256
 import json
 import os
 from pathlib import Path
@@ -16,7 +17,7 @@ GENESE = "0007326bf77a1489a5e6ee7aa98affe5baac14aa7f2b694a86e2b54c8ae24733"
 BASE_TESTNET = ("-testnet4", "-real26test", "-real26testrefs")
 REDE = (*BASE_TESTNET, "-real26ensaio")
 REDE_COMPARTILHADA = (*BASE_TESTNET, "-real26testasert")
-GENESE_COMPARTILHADO = "0000058319331d5a63c4d88f6338cce3b9deb43110246e701b4508dc4c15b2c2"
+GENESE_COMPARTILHADO = "0000002216374c79ebaf24f2070908062cbf05f69091c72e92acdd782f61efc7"
 WSL = ("wsl.exe", "-d", "REAL26-Dev", "-u", "real26-wallet", "--exec")
 DADOS = "/var/lib/real26-wallet/no"
 LEGADO = "/var/lib/real26-desktop"
@@ -33,6 +34,10 @@ class ErroNo(RuntimeError):
     pass
 
 
+class EnderecosEsgotados(ErroNo):
+    pass
+
+
 class SenhaIncorreta(ErroNo):
     pass
 
@@ -43,8 +48,8 @@ class NoReal26:
         self.pares = tuple(self.validar_par(par) for par in pares)
         self.compartilhado = compartilhado or bool(self.pares)
         self.genese = GENESE_COMPARTILHADO if self.compartilhado else GENESE
-        self.prefixo_destino = "r26s1z" if self.compartilhado else "r26e1z"
-        perfil = "No-testnet-ASERT-v2" if self.compartilhado else "No-ensaio"
+        self.prefixo_destino = "r26v1z" if self.compartilhado else "r26e1z"
+        perfil = "No-testnet-ASERT-v3" if self.compartilhado else "No-ensaio"
         if self.nativo:
             pasta = Path(binarios).resolve()
             cli = pasta / "real26-cli.exe"
@@ -113,10 +118,12 @@ class NoReal26:
             mensagem = processo.stderr.decode("utf-8", errors="replace").replace("\x00", "").strip()
             if "error code: -14" in mensagem.splitlines():
                 raise SenhaIncorreta("A senha da carteira está incorreta. Digite-a novamente.")
+            if "Todos os endereços deste formato já foram emitidos." in mensagem.splitlines():
+                raise EnderecosEsgotados(mensagem)
             raise ErroNo(mensagem or "O nó local não respondeu.")
         return processo.stdout.decode("utf-8", errors="replace").strip()
 
-    def rpc(self, metodo, *args, carteira=False):
+    def rpc(self, metodo, *args, carteira=False, timeout=30):
         parametros = []
         for arg in args:
             if isinstance(arg, str):
@@ -130,7 +137,7 @@ class NoReal26:
         rota = (f"-rpcwallet={self.carteira}",) if carteira else ()
         entrada = ("\n".join(parametros) + "\n").encode("utf-8") if parametros else None
         stdin = ("-stdin",) if entrada is not None else ()
-        saida = self.executar((self.cli, *self.opcoes, "-rpcconnect=127.0.0.1", *rota, *stdin, metodo), entrada)
+        saida = self.executar((self.cli, *self.opcoes, "-rpcconnect=127.0.0.1", *rota, *stdin, metodo), entrada, timeout=timeout)
         try:
             return json.loads(saida, parse_float=Decimal) if saida else None
         except json.JSONDecodeError:
@@ -222,6 +229,24 @@ class NoReal26:
     def carteiras(self):
         return sorted(registro["name"] for registro in self.rpc("listwalletdir")["wallets"])
 
+    def marca_historico(self, nome):
+        perfil = sha256(str(self.datadir).encode("utf-8")).hexdigest()
+        carteira = sha256(nome.encode("utf-8")).hexdigest()
+        return Path(os.environ["LOCALAPPDATA"]) / "REAL-26" / "Carteiras-ocultas" / perfil / carteira
+
+    def historico_carteiras(self):
+        return {nome: self.marca_historico(nome).is_file() for nome in self.carteiras()}
+
+    def alterar_historico(self, nome, ocultar):
+        if nome == self.carteira or nome not in self.carteiras():
+            raise ErroNo("Saia da carteira antes de alterar sua exibição.")
+        marca = self.marca_historico(nome)
+        if ocultar:
+            marca.parent.mkdir(parents=True, exist_ok=True)
+            marca.touch(exist_ok=True)
+        else:
+            marca.unlink(missing_ok=True)
+
     def verificar_nova_carteira(self, nome):
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,31}", nome):
             raise ErroNo("Use de 1 a 32 letras sem acento, números, hífens ou sublinhados.")
@@ -286,9 +311,13 @@ class NoReal26:
             return False
         if not cadeia["initialblockdownload"]:
             return True
-        # A testnet sem blocos precisa produzir o primeiro antes de sair da sincronização inicial.
-        return cadeia["blocks"] == 0 and all(
-            max(par["synced_headers"], par["presynced_headers"]) <= 0 for par in pares
+        altura = cadeia["blocks"]
+        if any(max(par["synced_headers"], par["presynced_headers"]) > altura for par in pares):
+            return False
+        # O gênese não tem blocos a baixar. Uma ponta antiga só permite
+        # retomar a mineração se um par também conhecer aquele bloco.
+        return altura == 0 or any(
+            par["synced_headers"] == altura and par["synced_blocks"] == altura for par in pares
         )
 
     def conferir_mineracao(self):
@@ -302,7 +331,7 @@ class NoReal26:
         if not senha or not senha.strip() or any(c in senha for c in "\r\n\x00"):
             raise ErroNo("Informe uma senha válida em uma única linha.")
 
-    def criar(self, senha, nome=CARTEIRA):
+    def criar(self, senha, nome=CARTEIRA, *, entropia=None, recuperar=False):
         self.verificar_senha(senha)
         if len(senha.strip()) < MINIMO_SENHA_NOVA:
             raise ErroNo(f"Use pelo menos {MINIMO_SENHA_NOVA} caracteres na senha da nova carteira.")
@@ -312,10 +341,20 @@ class NoReal26:
         self.carteira = nome
         self.carteira_propria = True
         try:
+            if entropia is not None:
+                endereco = self.rpc("initreal26seed", entropia.hex(), senha, recuperar, carteira=True)
+                if recuperar:
+                    self.desbloquear(senha, segundos=600)
+                    try:
+                        self.rpc("rescanblockchain", 0, carteira=True, timeout=600)
+                    finally:
+                        self.bloquear_apos_falha()
+                return endereco
             self.desbloquear(senha)
             endereco = self.receber()
         except Exception:
             self.bloquear_apos_falha()
+            self.sair()
             raise
         self.bloquear()
         return endereco
@@ -343,6 +382,10 @@ class NoReal26:
 
     def receber(self):
         return self.rpc("getreal26address", carteira=True)
+
+    def novo_endereco(self, senha):
+        self.verificar_senha(senha)
+        return self.rpc("getreal26address", senha, carteira=True)
 
     @staticmethod
     def quantia(valor):
@@ -375,7 +418,10 @@ class NoReal26:
         estimativa = self.rpc("estimatesmartfee", 2).get("feerate", 0)
         taxa_por_kvb = max(politica["mempoolminfee"], estimativa)
         bloqueadas = {(c["txid"], c["vout"]) for c in self.rpc("listlockunspent", carteira=True)}
-        moedas = self.rpc("listunspent", 1, 9999999, [self.receber()], True, carteira=True)
+        enderecos = self.rpc("listreal26addresses", carteira=True)
+        if not enderecos:
+            raise ErroNo("Nenhum endereço ML-DSA-65 disponível na carteira.")
+        moedas = self.rpc("listunspent", 1, 9999999, enderecos, True, carteira=True)
         valores = sorted(
             (c["amount"] for c in moedas if c["spendable"] and (c["txid"], c["vout"]) not in bloqueadas),
             reverse=True,
@@ -389,8 +435,9 @@ class NoReal26:
             # O RPC de envio verifica o limite antes de compactar as chaves.
             if peso_base + entradas * 5268 > 400_000:
                 raise ErroNo("O pagamento excede o peso padrão de uma transação.")
-            # A primeira entrada leva a chave completa; as demais levam uma referência de um byte.
-            peso = peso_base + 5268 + (entradas - 1) * 3315
+            # Com várias chaves, reserve espaço para a chave completa de cada entrada.
+            peso_entrada = 3315 if len(enderecos) == 1 else 5268
+            peso = peso_base + 5268 + (entradas - 1) * peso_entrada
             tamanho_virtual = (peso + 3) // 4
             taxa = max(
                 CASA_DECIMAL,

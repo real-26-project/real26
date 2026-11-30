@@ -2,19 +2,22 @@
 # Distribuído sob a licença MIT. Consulte o arquivo COPYING.
 """Exercita a prova de trabalho e o pagamento ML-DSA-65 na testnet REAL-26."""
 
+from concurrent.futures import ThreadPoolExecutor
 from copy import deepcopy
 from decimal import Decimal
 import hashlib
 from io import BytesIO
 from pathlib import Path
+import sqlite3
 import subprocess
 import sys
+from threading import Barrier
 import time
 
 from test_framework.blocktools import add_witness_commitment, create_block, create_coinbase
 from test_framework.messages import COIN, CBlock, COutPoint, CTransaction, CTxIn, CTxOut, ser_vector, tx_from_hex, uint256_from_compact
 from test_framework.test_framework import BitcoinTestFramework, SkipTest
-from test_framework.util import append_config, assert_equal
+from test_framework.util import append_config, assert_equal, assert_raises_rpc_error
 
 
 GENESE = "000f21da01c7bb9dfb2a2e1c441c1b22587639216626312523249fc990eceaa4"
@@ -54,6 +57,11 @@ class Real26Testnet(BitcoinTestFramework):
                 node.chain = "real26ensaio"
                 flags.append("real26ensaio=1")
             append_config(node.datadir_path, flags)
+        if self.options.ensaio:
+            self.nodes[0].assert_start_raises_init_error(
+                extra_args=["-real26testrefs=0"],
+                expected_msg="Error: -real26ensaio requer -testnet4 -real26test -real26testrefs.",
+            )
         self.start_nodes()
         self.connect_nodes(0, 2)
         self.connect_nodes(1, 2)
@@ -221,6 +229,76 @@ class Real26Testnet(BitcoinTestFramework):
         self.sync_mempools()
         [final] = self.generatetoaddress(principal, 1, remetente)
         assert gasto_restaurado in alternativo.getblock(final)["tx"]
+
+        if ensaio:
+            inicio = Barrier(2)
+
+            def enviar(valor):
+                rpc = principal.get_wallet_rpc("minerador")
+                inicio.wait(timeout=15)
+                return rpc.sendreal26(recebedor, valor, Decimal("0.0001"), senha)
+
+            with ThreadPoolExecutor(max_workers=2) as executor:
+                envios = [executor.submit(enviar, Decimal(v)) for v in ("1", "2")]
+                txids = [envio.result() for envio in envios]
+            assert txids[0] != txids[1]
+            self.sync_mempools()
+            entradas = [
+                {(vin["txid"], vin["vout"]) for vin in principal.getrawtransaction(txid, True)["vin"]}
+                for txid in txids
+            ]
+            assert entradas[0].isdisjoint(entradas[1])
+
+            with sqlite3.connect(backup) as copia:
+                chave = bytes([len("real26mldsa65v1")]) + b"real26mldsa65v1"
+                [registro] = copia.execute("SELECT value FROM main WHERE key = ?", (chave,)).fetchone()
+                assert_equal(registro[-1], 2)
+                corrompido = registro[:-2] + bytes([registro[-2] ^ 1]) + registro[-1:]
+                copia.execute("UPDATE main SET value = ? WHERE key = ?", (corrompido, chave))
+            validador.restorewallet("registro-corrompido", str(backup))
+            corrompida = validador.get_wallet_rpc("registro-corrompido")
+            assert_raises_rpc_error(-14, "A senha da carteira está incorreta.",
+                                    corrompida.verifyreal26passphrase, "senha errada")
+            assert_raises_rpc_error(-4, "Falha de integridade no registro da chave ML-DSA-65.",
+                                    corrompida.verifyreal26passphrase, senha)
+
+            principal.createwallet("privacidade", passphrase=senha)
+            privada = principal.get_wallet_rpc("privacidade")
+            enderecos = [privada.getreal26address(senha) for _ in range(2)]
+            principal_privada = privada.getreal26address()
+            assert_equal(privada.getwalletinfo()["unlocked_until"], 0)
+            assert_equal(len(set(enderecos + [principal_privada])), 3)
+            lista = privada.listreal26addresses()
+            assert_equal(len(set(lista)), 4)
+            troco, = set(lista) - set(enderecos) - {principal_privada}
+
+            backup_privado = Path(self.options.tmpdir) / "backup-privacidade.dat"
+            privada.backupwallet(str(backup_privado))
+            carteira.sendreal26many(dict(zip(enderecos, (1, 2))), Decimal("0.0001"), senha)
+            self.generatetoaddress(principal, 1, remetente)
+
+            principal.unloadwallet("privacidade")
+            principal.restorewallet("privacidade-restaurada", str(backup_privado))
+            privada = principal.get_wallet_rpc("privacidade-restaurada")
+            assert_equal(set(privada.listreal26addresses()), set(lista))
+            pagamento = privada.sendreal26(recebedor, Decimal("2.5"), Decimal("0.0001"), senha)
+            bruto = principal.getrawtransaction(pagamento, True)
+            assert_equal(len(bruto["vin"]), 2)
+            assert_equal(len({entrada["txinwitness"][1] for entrada in bruto["vin"]}), 2)
+            assert_equal(bruto["vout"][1]["scriptPubKey"]["address"], troco)
+            self.generatetoaddress(principal, 1, remetente)
+            assert_equal(privada.gettransaction(pagamento)["confirmations"], 1)
+
+            with sqlite3.connect(backup_privado) as copia:
+                nome_registro = b"real26mldsa65extra"
+                chave = bytes([len(nome_registro)]) + nome_registro
+                [registro] = copia.execute("SELECT value FROM main WHERE key = ?", (chave,)).fetchone()
+                registro = registro[:-1] + bytes([registro[-1] ^ 1])
+                copia.execute("UPDATE main SET value = ? WHERE key = ?", (registro, chave))
+            principal.restorewallet("lista-corrompida", str(backup_privado))
+            lista_corrompida = principal.get_wallet_rpc("lista-corrompida")
+            assert_raises_rpc_error(-4, "Falha de integridade na lista de chaves ML-DSA-65.",
+                                    lista_corrompida.verifyreal26passphrase, senha)
 
 
 if __name__ == "__main__":

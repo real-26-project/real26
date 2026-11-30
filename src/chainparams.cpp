@@ -120,6 +120,7 @@ void ReadRegTestArgs(const ArgsManager& args, CChainParams::RegTestOptions& opti
     options.real26_dev = args.GetBoolArg("-real26dev", false);
     options.real26_refs = args.GetBoolArg("-real26refs", false);
     options.real26_asert = args.GetBoolArg("-real26asert", false);
+    options.real26_asert_floor = args.GetBoolArg("-real26asertfloor", false);
     if (auto value = args.GetBoolArg("-fastprune")) options.fastprune = *value;
     if (HasTestOption(args, "bip94")) options.enforce_bip94 = true;
 

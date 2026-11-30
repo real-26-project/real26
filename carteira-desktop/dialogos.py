@@ -35,11 +35,14 @@ class Entrada(Dialogo):
 
 
 class SeletorCarteira(Dialogo):
-    def __init__(self, pai, nomes, traduzir):
+    def __init__(self, pai, nomes, traduzir, *, titulo="Abrir carteira", mensagem=None):
         self.nomes = nomes
-        super().__init__(pai, traduzir("Abrir carteira"), traduzir)
+        self.mensagem = mensagem
+        super().__init__(pai, traduzir(titulo), traduzir)
 
     def body(self, quadro):
+        if self.mensagem:
+            ttk.Label(quadro, text=self.mensagem, wraplength=360).pack(anchor="w", padx=12, pady=(12, 0))
         self.seletor = ttk.Combobox(quadro, values=self.nomes, state="readonly", width=32)
         self.seletor.current(0)
         self.seletor.pack(padx=12, pady=12)
