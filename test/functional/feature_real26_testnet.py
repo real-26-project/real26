@@ -193,12 +193,20 @@ class Real26Testnet(BitcoinTestFramework):
         [confirmado] = self.generatetoaddress(principal, 1, remetente, sync_fun=lambda: self.sync_blocks(self.nodes[::2]))
         assert txid in validador.getblock(confirmado)["tx"]
         assert_equal(destinatario.gettransaction(txid)["confirmations"], 1)
+        pai_deposito = validador.getblockheader(confirmado)["previousblockhash"]
+        eventos = destinatario.listsinceblock(blockhash=pai_deposito, target_confirmations=6, include_removed=True)
+        [entrada] = [item for item in eventos["transactions"] if item["txid"] == txid and item["category"] == "receive"]
+        assert_equal(entrada["confirmations"], 1)  # A meta do cursor não filtra depósitos.
+        assert_equal(entrada["amount"], valor)
+        assert_equal(entrada["address"], recebedor)
 
         concorrente = self.generatetoaddress(alternativo, 2, segunda.getreal26address(), sync_fun=self.no_op)[-1]
         self.connect_nodes(1, 2)
         self.sync_blocks()
         assert_equal(validador.getbestblockhash(), concorrente)
         assert_equal(destinatario.gettransaction(txid)["confirmations"], 0)
+        eventos = destinatario.listsinceblock(blockhash=confirmado, target_confirmations=1, include_removed=True)
+        assert (txid, entrada["vout"]) in {(item["txid"], item["vout"]) for item in eventos["removed"]}
         assert txid in principal.getrawmempool()
         assert txid in validador.getrawmempool()
         [reconfirmado] = self.generatetoaddress(principal, 1, remetente)

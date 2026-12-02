@@ -28,6 +28,8 @@ mkdir -p "$DADOS"
 
 O pacote também inclui `real26-testnet.service` para implantação como serviço. Para aceitar conexões de outros nós, use a porta **P2P TCP 29838**. Mantenha a porta **RPC 29837** restrita ao loopback e autenticada pelo cookie.
 
+[Integração para depósitos e saques na testnet](doc/real26/integracao.md).
+
 ## Compile e teste
 
 - [Compilação e verificação da REAL-26 no Linux](README.pt-BR.md#compilação-e-verificação)
