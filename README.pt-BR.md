@@ -30,7 +30,7 @@ Para verificar a compilação de desenvolvimento atual no WSL:
 bash experimentos/verificar-candidata.sh build
 ```
 
-O comando verifica as opções de compilação e executa as oito suítes funcionais da REAL-26, incluindo os laboratórios ASERT e a testnet compartilhada. Após todas passarem, grava `build/real26-candidata.csv` com o resultado e a duração de cada suíte.
+O comando verifica as opções de compilação e executa as nove suítes funcionais da REAL-26, incluindo os laboratórios ASERT e a testnet compartilhada. Após todas passarem, grava `build/real26-candidata.csv` com o resultado e a duração de cada suíte.
 
 Para a candidata, registre a revisão do Core e da liboqs, a configuração de compilação, os hashes dos binários e o resultado das suítes a partir de uma árvore limpa. A revisão de segurança acompanha os avisos do [Bitcoin Core](https://bitcoincore.org/en/security-advisories/) e da [liboqs](https://github.com/open-quantum-safe/liboqs/security/advisories). Consulte a [política de segurança](SECURITY.md) para relatar uma falha.
 
@@ -269,15 +269,13 @@ O consenso tem 4 milhões de unidades de peso por bloco, alvo de 5 minutos, ajus
 python3 test/functional/feature_real26_testnet.py --configfile=build/test/config.ini --ensaio --usecli
 ```
 
-## Carteira desktop para a rede privada
+## Carteira desktop para a testnet v3
 
-A carteira desktop do Windows usa Python com Tk e inicia um nó REAL-26 nativo quando necessário. Ela autentica por cookie e verifica o hash do gênese antes de acessar a carteira. A rede é privada de ensaio, com RPC em loopback na porta 29826 e conexão com outros nós desativada. Os valores são de teste.
+A carteira nativa usa Python com Tk, inicia o nó local quando necessário e verifica o hash do gênese antes de acessar a carteira. O RPC usa autenticação por cookie e fica no endereço local `127.0.0.1:29837`.
 
 ### Instalador Windows x64
 
-Execute `REAL-26-Carteira-Ensaio-Windows-Nativa-x64.exe`. O instalador inclui o Python com Tk, o minerador e os executáveis nativos do nó. A instalação é por usuário, com o atalho **REAL-26 Carteira Nativa** na área de trabalho e no menu Iniciar. A cadeia e as carteiras ficam em `%LOCALAPPDATA%\REAL-26\No-ensaio`, fora da pasta do programa. A desinstalação preserva esses dados. Compare o SHA-256 do instalador com o arquivo `.sha256` fornecido junto dele. O pacote de ensaio ainda não tem assinatura Authenticode.
-
-A edição nativa usa um perfil separado da edição WSL. O primeiro início cria uma cadeia de ensaio a partir do gênese. O backup da edição anterior pode recuperar o endereço e as chaves na carteira nativa. Para consultar e gastar os saldos de ensaio acumulados no WSL, abra o atalho da edição anterior, que conserva a cadeia correspondente.
+Baixe o instalador na [prévia v0.3.1](https://github.com/real-26-project/real26/releases/tag/testnet-v0.3.1) e [verifique o download](README.md#verificação-dos-downloads-da-real-26). A instalação inclui Python com Tk, o minerador e os executáveis nativos. O atalho **REAL-26 Carteira Nativa** abre na testnet v3 e tenta conectar automaticamente ao nó inicial. A cadeia e as carteiras ficam em `%LOCALAPPDATA%\REAL-26\No-testnet-ASERT-v3`. A desinstalação preserva esses dados.
 
 ### Compilar e empacotar a edição nativa
 
@@ -307,19 +305,17 @@ python carteira-desktop/testar_windows.py --binarios 'C:\compilacao\bin'
 python carteira-desktop/gerar_instalador.py --binarios 'C:\compilacao\bin' --makensis 'C:\Program Files (x86)\NSIS\makensis.exe'
 ```
 
-O teste usa um perfil temporário, bloqueia chamadas ao WSL e verifica pagamento, restauração de backup e reinício do nó.
+O teste usa perfis temporários, bloqueia chamadas ao WSL e verifica pagamentos, recuperação por 24 palavras após interrupção, leitura de backups legados e conexão da testnet entre dois nós.
 
 ### Executar a partir do código-fonte
 
 ```powershell
-python carteira-desktop/carteira.py --binarios 'C:\compilacao\bin'
+python carteira-desktop/carteira.py --testnet --binarios 'C:\compilacao\bin'
 ```
 
-A interface permite criar carteiras criptografadas com nomes distintos. Use **Sair da carteira** antes de abrir outra, criar uma ou restaurar um backup. A senha é exigida antes de exibir o saldo, o histórico ou o endereço `r26e`. Ao enviar, confira o destino e a taxa calculada pela carteira antes de confirmar. As senhas passam pela entrada padrão do cliente RPC. A abertura verifica a senha, e cada envio é autorizado sem desbloquear a carteira para outras chamadas RPC. Para testar com outro nó, escolha uma pasta Windows com `--datadir` e uma porta local diferente com `--rpcport`.
+As novas carteiras derivam as chaves das 24 palavras e usam uma senha local de pelo menos 12 caracteres. Use **Sair da carteira** antes de abrir outra. Ao enviar, confira o endereço `r26v1z`, o valor e a taxa estimada. A senha passa pela entrada padrão do cliente RPC. O envio autoriza a operação sem desbloquear a carteira para outras chamadas RPC.
 
-A lista de atividades começa com as 50 operações mais recentes. Use **Carregar anteriores** para expandir o histórico de 50 em 50. Novas operações aparecem no topo. O carregamento de operações mais antigas conserva a posição da lista.
-
-Nas novas carteiras, use uma senha exclusiva de pelo menos 12 caracteres. O RPC do desktop usa o cookie local e o endereço `127.0.0.1`. **Fazer backup** valida a integridade do arquivo antes de publicá-lo no destino e exige um nome novo se já houver um arquivo. Para testar a recuperação, restaure a cópia com outro nome, abra a carteira recuperada com a senha original e confira o endereço. Guarde uma cópia fora da máquina e a senha em separado.
+A tela de atividades começa com as 50 operações mais recentes. Use **Carregar anteriores** para expandir a lista. O [guia de uso](doc/real26/uso.md) explica criação, recuperação e mineração. Para executar outro nó local de teste, use uma pasta diferente com `--datadir` e uma porta RPC diferente com `--rpcport`.
 
 ### Perfil legado no WSL
 
@@ -338,7 +334,7 @@ Get-Content carteira-desktop/preparar_wsl.py -Raw | wsl -d REAL26-Dev -u root --
 
 A cópia exige o bloqueio exclusivo do perfil, preserva o original e recusa substituir um destino existente. Reabra a carteira depois da confirmação da cópia. O perfil protegido usa permissões restritas de leitura e gravação no WSL. Mantenha um backup criptografado e sua senha antes de migrar.
 
-A recuperação por 24 palavras existe na ferramenta externa experimental. A carteira desktop atual usa o backup criptografado para recuperar a chave que já foi criada. Uma carteira determinística futura terá de derivar a chave ML-DSA-65 da frase desde a criação, com formato e versão fixados.
+Esta seção se refere ao perfil de ensaio legado. As carteiras antigas que usam chaves aleatórias dependem do arquivo de backup e da senha original. A recuperação por 24 palavras da v3 se aplica às carteiras criadas com frase.
 
 ### Mineração por CPU ou GPU na carteira
 
@@ -350,7 +346,7 @@ Os dois modos usam o alvo informado pelo nó. A GPU filtra pelo prefixo do alvo,
 
 A base é o [Bitcoin Core 32.1](https://github.com/bitcoin/bitcoin/releases/tag/v32.1), revisão `f0de87f040621468b956f01f526a43a010310501`. A branch pública de desenvolvimento da REAL-26 é `main`. A licença e os avisos de autoria estão em [COPYING](COPYING).
 
-O desenvolvimento começa em `regtest`, uma rede local com mineração sob demanda. A rede planejada terá gênese e identificadores próprios, intervalo-alvo de 10 minutos e orçamento inicial de 4 milhões de unidades de peso por bloco. A rede de desenvolvimento usa ML-DSA-65 para autorizar gastos.
+O perfil `regtest` é usado para ensaios locais com mineração sob demanda. A testnet v3 usa gênese e identificadores próprios, meta de cinco minutos e limite de quatro milhões de unidades de peso por bloco. A rede principal ainda não foi lançada.
 
 ## Rede de desenvolvimento
 

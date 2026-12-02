@@ -2,19 +2,23 @@
 
 ## Abra a testnet v3
 
-1. Baixe e [verifique o instalador Windows x64](../../README.md#verificação-dos-downloads-da-real-26).
+1. Baixe o [instalador Windows x64 da prévia v0.3.1](https://github.com/real-26-project/real26/releases/tag/testnet-v0.3.1) e [verifique o download](../../README.md#verificação-dos-downloads-da-real-26).
 2. Abra **REAL-26 Carteira Nativa** pelo atalho. A carteira abre na testnet v3 e tenta se conectar ao nó inicial.
-3. Aguarde a conexão e a sincronização antes de minerar.
+3. Aguarde a conexão e a sincronização antes de recuperar o saldo ou minerar. Se já usa a v3, feche a carteira antes de atualizar. A v0.3.1 mantém a mesma rede e os saldos da v3.
 
 No teste compartilhado, se precisar conectar a outro nó, escolha **Adicionar nó** e informe `host:29838`. Para IPv6, use `[IPv6]:29838`. Seu endereço IP fica visível aos pares com os quais você se conecta.
 
 ## Crie ou recupere uma carteira
 
-Em **Criar carteira**, defina uma senha de pelo menos 12 caracteres, guarde as 24 palavras em ordem e confirme a frase. Use **Copiar 24 palavras** se preferir colar a frase em um local seguro. A carteira limpa a área de transferência após um minuto se ela ainda contiver a frase. Quem tiver as palavras poderá recuperar e gastar os fundos. A carteira tem 16 endereços de recebimento e um endereço de troco derivados da frase.
+Em **Criar carteira**, defina uma senha de pelo menos 12 caracteres, guarde as 24 palavras em ordem e confirme a frase. Use **Copiar 24 palavras** se preferir colar a frase em um local seguro. O Windows recebe a instrução para excluir a frase do histórico e da sincronização da área de transferência. Outros aplicativos ainda podem ler o conteúdo copiado. A carteira limpa a frase após um minuto se ela ainda estiver na área de transferência. Quem tiver as palavras poderá recuperar e gastar os fundos. A carteira tem 16 endereços de recebimento e um endereço de troco derivados da frase.
 
-Para recuperar, selecione a mesma rede, escolha **Recuperar com 24 palavras**, informe um novo nome e defina uma senha local. A carteira verifica os blocos para localizar seus pagamentos. Após recuperar a frase ou reservar os 16 endereços, o botão **Receber** apresenta o endereço principal.
+### Recuperação por frase
 
-A interface da v3 oferece recuperação pelas 24 palavras. Arquivos de backup legados podem ser restaurados com a senha original usando a versão e a rede correspondentes.
+1. Clique em **Recuperar com 24 palavras**. Informe um novo nome e defina a senha local.
+2. Digite ou cole as palavras na ordem original. A recuperação verifica os blocos e requer um nó com histórico completo.
+3. Se a busca for interrompida, selecione a mesma carteira em **Abrir carteira** e informe sua senha. A interface pedirá a frase novamente se as chaves ainda não tiverem sido gravadas. Registros de endereços incompletos são recompostos ao abrir. O saldo fica em verificação até o fim da busca.
+
+A interface oferece recuperação por frase. Carteiras de versões antigas criadas sem frase dependem do arquivo de backup, da senha original e da rede correspondente.
 
 ## Receba, envie e minere
 

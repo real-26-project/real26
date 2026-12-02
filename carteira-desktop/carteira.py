@@ -18,6 +18,7 @@ from fluxos_carteira import FluxosCarteira, ITENS_HISTORICO
 from idiomas import IDIOMAS, carregar_idioma, salvar_idioma, traducao
 from mineracao import Minerador
 from no_real26 import ErroNo, NoReal26
+from recuperacao import copiar_frase_windows
 from tema import BORDA, BOTAO, DOURADO, ERRO, FONTE, FUNDO, HOVER, LATERAL, MARINHO, PAINEL, SUAVE, TEXTO, VERDE
 
 
@@ -234,7 +235,21 @@ class Carteira(FluxosCarteira):
 
             def copiar_frase():
                 nonlocal prazo
-                self.copiar(frase)
+                if not self.aviso(
+                    self.t("Copiar 24 palavras"),
+                    self.t("Outros aplicativos podem ler a frase copiada. Cole apenas em um local seguro."),
+                    pai=janela, confirmar=self.t("Copiar 24 palavras"), cor=DOURADO,
+                ):
+                    return
+                try:
+                    copiar_frase_windows(self.janela.winfo_id(), frase)
+                except OSError:
+                    self.aviso(
+                        self.t("Copiar 24 palavras"),
+                        self.t("Não foi possível copiar a frase com proteção. Tente novamente ou anote as palavras."),
+                        pai=janela, cor=ERRO,
+                    )
+                    return
                 if prazo is not None:
                     self.janela.after_cancel(prazo)
                 prazo = self.janela.after(60_000, limpar_frase)
@@ -643,8 +658,13 @@ class Carteira(FluxosCarteira):
         else:
             self.estado_no.config(text=self.t("Nó local conectado  ·  Bloco {0}", dados["altura"]), fg=VERDE)
         saldos = dados.get("saldos")
-        self.saldo.config(text="—" if saldos is None else f"{self.moedas(saldos['trusted'])}  REAL-26")
-        if saldos is not None:
+        verificando = saldos is not None and dados.get("sincronizando", False)
+        if verificando:
+            saldo = self.t("Saldo em verificação")
+        else:
+            saldo = "—" if saldos is None else f"{self.moedas(saldos['trusted'])}  REAL-26"
+        self.saldo.config(text=saldo)
+        if saldos is not None and not verificando:
             estado = self.t("bloqueada") if dados["bloqueada"] else self.t("desbloqueada")
             self.seguranca.config(text=f"{dados['nome']}  ·  {estado}")
             self.pendente.config(
@@ -652,7 +672,8 @@ class Carteira(FluxosCarteira):
             )
             self.imaturo.config(text=self.t("Recompensas a amadurecer") + "  " + self.moedas(saldos["immature"]))
         else:
-            self.seguranca.config(text=self.t("Nenhuma carteira aberta"))
+            status_carteira = "Saldo em verificação" if verificando else "Nenhuma carteira aberta"
+            self.seguranca.config(text=self.t(status_carteira))
             self.pendente.config(text=self.t("Aguardando confirmação") + "  —")
             self.imaturo.config(text=self.t("Recompensas a amadurecer") + "  —")
         # O RPC retorna o recorte do histórico em ordem crescente.
