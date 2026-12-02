@@ -30,7 +30,7 @@ Para verificar a compilação de desenvolvimento atual no WSL:
 bash experimentos/verificar-candidata.sh build
 ```
 
-O comando verifica as opções de compilação e executa as oito suítes funcionais da REAL-26, incluindo os laboratórios ASERT e a testnet compartilhada. Após todas passarem, grava `build/real26-candidata.csv` com o resultado e a duração de cada suíte.
+O comando verifica as opções de compilação e executa as nove suítes funcionais da REAL-26, incluindo os laboratórios ASERT e a testnet compartilhada. Após todas passarem, grava `build/real26-candidata.csv` com o resultado e a duração de cada suíte.
 
 Para a candidata, registre a revisão do Core e da liboqs, a configuração de compilação, os hashes dos binários e o resultado das suítes a partir de uma árvore limpa. A revisão de segurança acompanha os avisos do [Bitcoin Core](https://bitcoincore.org/en/security-advisories/) e da [liboqs](https://github.com/open-quantum-safe/liboqs/security/advisories). Consulte a [política de segurança](SECURITY.md) para relatar uma falha.
 

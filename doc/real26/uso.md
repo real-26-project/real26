@@ -10,9 +10,9 @@ No teste compartilhado, se precisar conectar a outro nó, escolha **Adicionar n�
 
 ## Crie ou recupere uma carteira
 
-Em **Criar carteira**, defina uma senha de pelo menos 12 caracteres, guarde as 24 palavras em ordem e confirme a frase. Use **Copiar 24 palavras** se preferir colar a frase em um local seguro. A carteira limpa a área de transferência após um minuto se ela ainda contiver a frase. Quem tiver as palavras poderá recuperar e gastar os fundos. A carteira tem 16 endereços de recebimento e um endereço de troco derivados da frase.
+Em **Criar carteira**, defina uma senha de pelo menos 12 caracteres, guarde as 24 palavras em ordem e confirme a frase. Use **Copiar 24 palavras** se preferir colar a frase em um local seguro. O Windows recebe a instrução para excluir a frase do histórico e da sincronização da área de transferência. Outros aplicativos ainda podem ler o conteúdo copiado. A carteira limpa a frase após um minuto se ela ainda estiver na área de transferência. Quem tiver as palavras poderá recuperar e gastar os fundos. A carteira tem 16 endereços de recebimento e um endereço de troco derivados da frase.
 
-Para recuperar, selecione a mesma rede, escolha **Recuperar com 24 palavras**, informe um novo nome e defina uma senha local. A carteira verifica os blocos para localizar seus pagamentos. Após recuperar a frase ou reservar os 16 endereços, o botão **Receber** apresenta o endereço principal.
+Para recuperar, selecione a mesma rede, escolha **Recuperar com 24 palavras**, informe um novo nome e defina uma senha local. Aguarde a sincronização da testnet. A recuperação verifica os blocos para localizar seus pagamentos e requer um nó com histórico completo. Se ela for interrompida, selecione a mesma carteira em **Abrir carteira** e informe a senha local para retomar a busca. Se as chaves ainda não tiverem sido gravadas, a carteira pedirá as 24 palavras novamente. O estado da busca fica no próprio arquivo da carteira. Se o registro dos endereços tiver sido interrompido depois de gravar as chaves, a carteira completa esse registro ao abrir. Após recuperar a frase ou reservar os 16 endereços, o botão **Receber** apresenta o endereço principal.
 
 A interface da v3 oferece recuperação pelas 24 palavras. Arquivos de backup legados podem ser restaurados com a senha original usando a versão e a rede correspondentes.
 

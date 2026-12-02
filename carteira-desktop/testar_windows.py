@@ -10,8 +10,9 @@ import subprocess
 import sys
 from tempfile import TemporaryDirectory
 from time import monotonic, sleep
+from unittest.mock import patch
 
-from no_real26 import EnderecosEsgotados, NoReal26, SenhaIncorreta
+from no_real26 import EnderecosEsgotados, ErroNo, FraseNecessaria, NoReal26, SenhaIncorreta
 from recuperacao import decodificar, gerar_frase
 
 
@@ -84,6 +85,55 @@ def testar(binarios, pasta, porta):
         else:
             raise AssertionError("A carteira restaurada emitiu um endereço fora da reserva.")
         no.sair()
+        rpc = no.rpc
+        abortos = []
+
+        def simular_interrupcao(metodo, *args, **kwargs):
+            if metodo == "rescanblockchain":
+                raise subprocess.TimeoutExpired("rescanblockchain", kwargs["timeout"])
+            if metodo == "abortrescan":
+                abortos.append(metodo)
+            return rpc(metodo, *args, **kwargs)
+
+        with patch.object(no, "rpc", side_effect=simular_interrupcao):
+            try:
+                no.criar(senha_destino, "retomada", entropia=decodificar(frase), recuperar=True)
+            except ErroNo as erro:
+                assert "pendente" in str(erro)
+            else:
+                raise AssertionError("A recuperação interrompida foi tratada como concluída.")
+        assert abortos == ["abortrescan"]
+        assert no.carteira is None
+        no.encerrar_no_proprio()
+        no.conectar()
+        no.abrir("retomada", senha_destino)
+        assert no.rpc("getreal26recoverystate", carteira=True) == "concluida"
+        assert no.estado()["bloqueada"]
+        assert no.rpc("gettransaction", txid, carteira=True)["amount"] == 1
+        no.sair()
+
+        def simular_falha_antes_da_frase(metodo, *args, **kwargs):
+            if metodo == "initreal26seed":
+                raise ErroNo("Inicialização interrompida para teste.")
+            return rpc(metodo, *args, **kwargs)
+
+        with patch.object(no, "rpc", side_effect=simular_falha_antes_da_frase):
+            try:
+                no.criar(senha_destino, "sem-frase", entropia=decodificar(frase), recuperar=True)
+            except ErroNo as erro:
+                assert "Inicialização interrompida" in str(erro)
+            else:
+                raise AssertionError("A falha de inicialização não ocorreu.")
+        try:
+            no.abrir("sem-frase", senha_destino)
+        except FraseNecessaria:
+            assert no.carteira is None
+        else:
+            raise AssertionError("Abriu carteira sem pedir as palavras.")
+        no.abrir("sem-frase", senha_destino, decodificar(frase))
+        assert no.rpc("gettransaction", txid, carteira=True)["amount"] == 1
+        no.sair()
+
         no.restaurar(str(backup), "recuperada")
         no.abrir("recuperada", senha)
         assert no.receber() == origem and no.estado()["bloqueada"]
@@ -139,7 +189,7 @@ def testar_partida_testnet(binarios, pasta):
                 ponta_antiga, [par_atual, {**par_atual, "presynced_headers": 454}]
             )
 
-            cliente.criar(token_urlsafe(24), "primeiro-bloco")
+            cliente.criar(token_urlsafe(24), "primeiro-bloco", entropia=decodificar(gerar_frase()))
             modelo = cliente.rpc("getblocktemplate", {"rules": ["segwit"]})
             assert modelo["height"] == 1 and modelo["bits"] == "1c10e331"
             assert modelo["previousblockhash"] == servidor.rpc("getbestblockhash")

@@ -41,6 +41,7 @@ const std::string MLDSA65_EXTRA_KEYS{"real26mldsa65extra"};
 const std::string MLDSA65_SEED_POOL{"real26seedpoolv1"};
 constexpr uint8_t SEED_RECEIVE_COUNT{16};
 constexpr uint8_t MLDSA65_AUTHENTICATED{2};
+constexpr uint8_t MLDSA65_DETERMINISTIC{3};
 constexpr size_t MLDSA65_SECRET_SIZE{OQS_SIG_ml_dsa_65_length_secret_key};
 
 struct Mldsa65Record {
@@ -61,7 +62,7 @@ struct Mldsa65Record {
         }
         READWRITE(obj.version);
         if constexpr (ser_action.ForRead()) {
-            if (obj.version != MLDSA65_AUTHENTICATED || !s.empty()) {
+            if ((obj.version != MLDSA65_AUTHENTICATED && obj.version != MLDSA65_DETERMINISTIC) || !s.empty()) {
                 throw std::ios_base::failure("Formato da chave REAL-26 inválido.");
             }
         }
@@ -144,25 +145,28 @@ std::vector<unsigned char> Mldsa65Program(const Mldsa65Record& record)
     return {digest.begin(), digest.end()};
 }
 
-CKeyingMaterial Real26RecordKey(const CKeyingMaterial& master_key, const uint256& salt)
+CKeyingMaterial Real26RecordKey(const CKeyingMaterial& master_key, const uint256& salt, uint8_t version)
 {
     static constexpr unsigned char domain[]{"REAL-26 ML-DSA-65 wallet key v2"};
     CKeyingMaterial key(AEADChaCha20Poly1305::KEYLEN);
-    CHMAC_SHA256(master_key.data(), master_key.size())
-        .Write(domain, sizeof(domain) - 1).Write(salt.begin(), salt.size()).Finalize(key.data());
+    CHMAC_SHA256 hmac(master_key.data(), master_key.size());
+    hmac.Write(domain, sizeof(domain) - 1).Write(salt.begin(), salt.size());
+    if (version == MLDSA65_DETERMINISTIC) hmac.Write(&version, 1);
+    hmac.Finalize(key.data());
     return key;
 }
 
-void EncryptReal26Record(Mldsa65Record& record, const CKeyingMaterial& master_key, const CKeyingMaterial& secret)
+void EncryptReal26Record(Mldsa65Record& record, const CKeyingMaterial& master_key, const CKeyingMaterial& secret,
+                         uint8_t version = MLDSA65_AUTHENTICATED)
 {
     // Cada gravação deriva uma chave nova com um salt aleatório de 256 bits.
     record.iv = GetRandHash();
-    const auto key = Real26RecordKey(master_key, record.iv);
+    const auto key = Real26RecordKey(master_key, record.iv, version);
     AEADChaCha20Poly1305 cipher(std::as_bytes(std::span{key}));
     record.ciphertext.resize(secret.size() + AEADChaCha20Poly1305::EXPANSION);
     cipher.Encrypt(std::as_bytes(std::span{secret}), std::as_bytes(std::span{record.public_key}), {},
                    std::as_writable_bytes(std::span{record.ciphertext}));
-    record.version = MLDSA65_AUTHENTICATED;
+    record.version = version;
 }
 
 void UnlockReal26Record(CWallet& wallet, Mldsa65Record& record, const CKeyingMaterial& master_key,
@@ -171,8 +175,8 @@ void UnlockReal26Record(CWallet& wallet, Mldsa65Record& record, const CKeyingMat
     if (master_key.empty() || record.public_key.size() != OQS_SIG_ml_dsa_65_length_public_key) {
         throw JSONRPCError(RPC_WALLET_ERROR, "Registro da chave ML-DSA-65 inválido.");
     }
-    if (record.version == MLDSA65_AUTHENTICATED) {
-        const auto key = Real26RecordKey(master_key, record.iv);
+    if (record.version >= MLDSA65_AUTHENTICATED) {
+        const auto key = Real26RecordKey(master_key, record.iv, record.version);
         AEADChaCha20Poly1305 cipher(std::as_bytes(std::span{key}));
         secret.resize(MLDSA65_SECRET_SIZE);
         if (record.ciphertext.size() != secret.size() + AEADChaCha20Poly1305::EXPANSION ||
@@ -225,7 +229,8 @@ Mldsa65Record DeriveReal26Record(const CKeyingMaterial& master, const CKeyingMat
     if (PQCP_MLDSA_NATIVE_MLDSA65_C_keypair_internal(record.public_key.data(), secret.data(), seed.data()) != 0) {
         throw JSONRPCError(RPC_WALLET_ERROR, "Falha ao derivar a chave ML-DSA-65.");
     }
-    EncryptReal26Record(record, master, secret);
+    const uint8_t version = branch == 0 && index == 0 ? MLDSA65_DETERMINISTIC : MLDSA65_AUTHENTICATED;
+    EncryptReal26Record(record, master, secret, version);
     return record;
 }
 
@@ -233,15 +238,36 @@ struct SeedPoolIndex {
     uint8_t next{1};
     uint256 tag;
 
-    SERIALIZE_METHODS(SeedPoolIndex, obj) { READWRITE(obj.next, obj.tag); }
+    // 0 identifica um registro de versões anteriores, 1 concluída e 2 pendente.
+    uint8_t recovery{0};
+
+    SERIALIZE_METHODS(SeedPoolIndex, obj)
+    {
+        READWRITE(obj.next, obj.tag);
+        if constexpr (ser_action.ForRead()) {
+            if (!s.empty()) {
+                READWRITE(obj.recovery);
+                if (obj.recovery < 1 || obj.recovery > 2 || !s.empty()) {
+                    throw std::ios_base::failure("Estado de recuperação REAL-26 inválido.");
+                }
+            }
+        } else if (obj.recovery != 0) {
+            READWRITE(obj.recovery);
+        }
+    }
+
+    bool RecoveryPending() const { return recovery == 2 || (recovery == 0 && next == SEED_RECEIVE_COUNT); }
 };
 
-uint256 SeedPoolTag(const CKeyingMaterial& master, const Mldsa65Record& primary, uint8_t next)
+uint256 SeedPoolTag(const CKeyingMaterial& master, const Mldsa65Record& primary, const SeedPoolIndex& pool)
 {
     static constexpr unsigned char domain[]{"REAL-26 ML-DSA-65 receiving index v1"};
     uint256 tag;
-    CHMAC_SHA256(master.data(), master.size()).Write(domain, sizeof(domain) - 1)
-        .Write(primary.public_key.data(), primary.public_key.size()).Write(&next, 1).Finalize(tag.begin());
+    CHMAC_SHA256 hmac(master.data(), master.size());
+    hmac.Write(domain, sizeof(domain) - 1)
+        .Write(primary.public_key.data(), primary.public_key.size()).Write(&pool.next, 1);
+    if (pool.recovery != 0) hmac.Write(&pool.recovery, 1);
+    hmac.Finalize(tag.begin());
     return tag;
 }
 
@@ -283,6 +309,9 @@ Mldsa65Record LoadOrCreate(CWallet& wallet) EXCLUSIVE_LOCKS_REQUIRED(wallet.cs_w
         throw JSONRPCError(RPC_WALLET_ERROR, "Registro da chave ML-DSA-65 inválido.");
     }
 
+    if (batch->Exists(MLDSA65_SEED_POOL) || Params().GetConsensus().hashGenesisBlock == REAL26_TEST_ASERT_GENESIS) {
+        throw JSONRPCError(RPC_WALLET_ERROR, "Chave principal ausente. Recupere a carteira com as 24 palavras.");
+    }
     EnsureWalletIsUnlocked(wallet);
     if (!wallet.WithEncryptionKey([&](const CKeyingMaterial& key) {
             if (key.empty()) return false;
@@ -430,37 +459,59 @@ RPCMethod getreal26address()
                 WithReal26Passphrase(*wallet, request.params[0], [&](const CKeyingMaterial& key) EXCLUSIVE_LOCKS_REQUIRED(wallet->cs_wallet) {
                     auto records = ReadExtraRecords(*wallet, &key);
                     auto batch = wallet->GetDatabase().MakeBatch();
+                    const bool has_seed_pool = batch->Exists(MLDSA65_SEED_POOL);
+                    if (!has_seed_pool && Params().GetConsensus().hashGenesisBlock == REAL26_TEST_ASERT_GENESIS) {
+                        throw JSONRPCError(RPC_WALLET_ERROR, "Índice de endereços ausente. Recupere a carteira com as 24 palavras.");
+                    }
                     Mldsa65Record primary;
                     if (!batch->Read(MLDSA65_KEY, primary)) {
                         if (!records.empty() || batch->Exists(MLDSA65_KEY)) {
                             throw JSONRPCError(RPC_WALLET_ERROR, "Registro da chave principal ML-DSA-65 inválido.");
+                        }
+                        if (has_seed_pool) {
+                            throw JSONRPCError(RPC_WALLET_ERROR, "Chave principal ausente. Recupere a carteira com as 24 palavras.");
                         }
                         primary = GenerateReal26Record(key);
                         if (!batch->Write(MLDSA65_KEY, primary, /*fOverwrite=*/false)) {
                             throw JSONRPCError(RPC_WALLET_ERROR, "Não foi possível persistir a chave principal ML-DSA-65.");
                         }
                     }
-                    if (batch->Exists(MLDSA65_SEED_POOL)) {
+                    if (has_seed_pool) {
                         SeedPoolIndex pool;
                         if (!batch->Read(MLDSA65_SEED_POOL, pool) || pool.next == 0 ||
                             pool.next > SEED_RECEIVE_COUNT || records.size() != SEED_RECEIVE_COUNT) {
                             throw JSONRPCError(RPC_WALLET_ERROR, "Lista determinística ML-DSA-65 inválida.");
                         }
-                        const uint256 expected = SeedPoolTag(key, primary, pool.next);
+                        const uint256 expected = SeedPoolTag(key, primary, pool);
                         if (!TimingResistantEqual(std::span{std::as_const(pool.tag).begin(), pool.tag.size()},
                                                   std::span{expected.begin(), expected.size()})) {
                             throw JSONRPCError(RPC_WALLET_ERROR, "Falha de integridade no índice de recebimento.");
+                        }
+                        // A versão da chave principal faz parte da derivação da chave de cifragem.
+                        // Migre carteiras v3 antigas apenas depois de validar o índice existente.
+                        CKeyingMaterial secret;
+                        UnlockReal26Record(*wallet, primary, key, secret);
+                        if (primary.version != MLDSA65_DETERMINISTIC) {
+                            EncryptReal26Record(primary, key, secret, MLDSA65_DETERMINISTIC);
+                            if (!batch->Write(MLDSA65_KEY, primary)) {
+                                throw JSONRPCError(RPC_WALLET_ERROR, "Não foi possível autenticar o formato da carteira.");
+                            }
                         }
                         if (pool.next == SEED_RECEIVE_COUNT) {
                             throw JSONRPCError(RPC_WALLET_ERROR, "Todos os endereços deste formato já foram emitidos.");
                         }
                         address = RegisterReal26Address(*wallet, records[pool.next].record);
                         ++pool.next;
-                        pool.tag = SeedPoolTag(key, primary, pool.next);
+                        pool.tag = SeedPoolTag(key, primary, pool);
                         if (!batch->Write(MLDSA65_SEED_POOL, pool)) {
                             throw JSONRPCError(RPC_WALLET_ERROR, "Não foi possível persistir o índice de recebimento.");
                         }
                     } else {
+                        CKeyingMaterial secret;
+                        UnlockReal26Record(*wallet, primary, key, secret);
+                        if (primary.version == MLDSA65_DETERMINISTIC) {
+                            throw JSONRPCError(RPC_WALLET_ERROR, "Índice de endereços ausente. Recupere a carteira com as 24 palavras.");
+                        }
                         RegisterReal26Address(*wallet, primary);
                         address = StoreExtraRecord(*wallet, records, key);
                     }
@@ -505,12 +556,11 @@ RPCMethod initreal26seed()
                 for (uint8_t i = 1; i < SEED_RECEIVE_COUNT; ++i) {
                     records.push_back({DeriveReal26Record(master, entropy, 0, i)});
                 }
-                // Registre todo o conjunto antes de tornar a carteira utilizável.
-                for (const auto& entry : records) RegisterReal26Address(*wallet, entry.record);
-                result = RegisterReal26Address(*wallet, primary);
                 SeedPoolIndex pool;
                 if (restore) pool.next = SEED_RECEIVE_COUNT;
-                pool.tag = SeedPoolTag(master, primary, pool.next);
+                // A carteira fica pendente até concluir o registro dos endereços.
+                pool.recovery = 2;
+                pool.tag = SeedPoolTag(master, primary, pool);
                 const Mldsa65ExtraStore store{records, ExtraRecordsTag(records, master)};
                 if (!batch->TxnBegin()) {
                     throw JSONRPCError(RPC_WALLET_ERROR, "Não foi possível iniciar a gravação da carteira.");
@@ -520,9 +570,87 @@ RPCMethod initreal26seed()
                     batch->TxnAbort();
                     throw JSONRPCError(RPC_WALLET_ERROR, "Não foi possível inicializar a carteira determinística.");
                 }
+                // Só publique os descritores depois de persistir as chaves.
+                for (const auto& entry : records) RegisterReal26Address(*wallet, entry.record);
+                result = RegisterReal26Address(*wallet, primary);
+                if (!restore) {
+                    pool.recovery = 1;
+                    pool.tag = SeedPoolTag(master, primary, pool);
+                    if (!batch->Write(MLDSA65_SEED_POOL, pool)) {
+                        throw JSONRPCError(RPC_WALLET_ERROR, "Não foi possível registrar a conclusão da recuperação.");
+                    }
+                }
             });
             return result;
         }};
+}
+
+RPCMethod getreal26recoverystate()
+{
+    return RPCMethod{"getreal26recoverystate", "Informa a etapa de recuperação REAL-26.",
+        {}, RPCResult{RPCResult::Type::STR, "etapa", "frase, busca ou concluida."}, RPCExamples{""},
+        [](const RPCMethod&, const JSONRPCRequest& request) -> UniValue {
+            auto wallet = GetWalletForJSONRPCRequest(request);
+            if (!wallet) return UniValue::VNULL;
+            LOCK(wallet->cs_wallet);
+            CheckWallet(*wallet);
+            auto batch = wallet->GetDatabase().MakeBatch();
+            SeedPoolIndex pool;
+            if (batch->Exists(MLDSA65_SEED_POOL)) {
+                if (!batch->Read(MLDSA65_SEED_POOL, pool) || pool.next == 0 || pool.next > SEED_RECEIVE_COUNT ||
+                    !batch->Exists(MLDSA65_KEY) || !batch->Exists(MLDSA65_EXTRA_KEYS)) {
+                    throw JSONRPCError(RPC_WALLET_ERROR, "Estado de recuperação REAL-26 inválido.");
+                }
+                return pool.RecoveryPending() ? "busca" : "concluida";
+            }
+            if (batch->Exists(MLDSA65_KEY) || batch->Exists(MLDSA65_EXTRA_KEYS)) return "concluida";
+            return "frase";
+        }};
+}
+
+void FinalizeReal26Recovery(CWallet& wallet, const uint256& scanned_tip)
+{
+    LOCK(wallet.cs_wallet);
+    auto batch = wallet.GetDatabase().MakeBatch();
+    if (!batch->Exists(MLDSA65_SEED_POOL)) return;
+
+    SeedPoolIndex pool;
+    Mldsa65Record primary;
+    if (!batch->Read(MLDSA65_SEED_POOL, pool) || pool.next == 0 || pool.next > SEED_RECEIVE_COUNT ||
+        !batch->Read(MLDSA65_KEY, primary)) {
+        throw JSONRPCError(RPC_WALLET_ERROR, "Estado de recuperação REAL-26 inválido.");
+    }
+    if (!pool.RecoveryPending()) return;
+    bool active{false};
+    if (scanned_tip != wallet.GetLastBlockHash() ||
+        !wallet.chain().findBlock(scanned_tip, interfaces::FoundBlock().inActiveChain(active)) || !active) {
+        throw JSONRPCError(RPC_WALLET_ERROR, "A cadeia mudou durante a recuperação. Abra a mesma carteira para tentar novamente.");
+    }
+    if (Params().GetConsensus().hashGenesisBlock == REAL26_TEST_ASERT_GENESIS && wallet.chain().isInitialBlockDownload()) {
+        throw JSONRPCError(RPC_WALLET_ERROR, "Aguarde a sincronização da testnet antes de recuperar o saldo.");
+    }
+    if (!wallet.WithEncryptionKey([&](const CKeyingMaterial& master) EXCLUSIVE_LOCKS_REQUIRED(wallet.cs_wallet) {
+            const uint256 esperado = SeedPoolTag(master, primary, pool);
+            if (!TimingResistantEqual(std::span{std::as_const(pool.tag).begin(), pool.tag.size()},
+                                      std::span{esperado.begin(), esperado.size()})) {
+                throw JSONRPCError(RPC_WALLET_ERROR, "Falha de integridade no índice de recebimento.");
+            }
+            const auto has_address = [&](const Mldsa65Record& record) EXCLUSIVE_LOCKS_REQUIRED(wallet.cs_wallet) {
+                return wallet.IsMine(GetScriptForDestination(WitnessUnknown{2, Mldsa65Program(record)}));
+            };
+            const auto records = ReadExtraRecords(wallet, &master);
+            if (records.size() != SEED_RECEIVE_COUNT || !has_address(primary) ||
+                !std::ranges::all_of(records, [&](const auto& entry) EXCLUSIVE_LOCKS_REQUIRED(wallet.cs_wallet) {
+                    return has_address(entry.record);
+                })) {
+                throw JSONRPCError(RPC_WALLET_ERROR, "Registro de endereços incompleto. Abra a mesma carteira para retomar.");
+            }
+            pool.recovery = 1;
+            pool.tag = SeedPoolTag(master, primary, pool);
+            return batch->Write(MLDSA65_SEED_POOL, pool);
+        })) {
+        throw JSONRPCError(RPC_WALLET_ERROR, "Não foi possível registrar a conclusão da recuperação.");
+    }
 }
 
 RPCMethod listreal26addresses()
@@ -629,9 +757,30 @@ RPCMethod verifyreal26passphrase()
                 } else if (batch->Exists(MLDSA65_KEY)) {
                     throw JSONRPCError(RPC_WALLET_ERROR, "Registro da chave ML-DSA-65 inválido.");
                 }
-                for (auto& entry : ReadExtraRecords(*wallet, &key)) {
+                const bool deterministic = batch->Exists(MLDSA65_SEED_POOL);
+                if (deterministic) {
+                    SeedPoolIndex pool;
+                    if (record.public_key.empty() || !batch->Read(MLDSA65_SEED_POOL, pool) ||
+                        pool.next == 0 || pool.next > SEED_RECEIVE_COUNT || !batch->Exists(MLDSA65_EXTRA_KEYS)) {
+                        throw JSONRPCError(RPC_WALLET_ERROR, "Estado de recuperação REAL-26 inválido.");
+                    }
+                    const uint256 esperado = SeedPoolTag(key, record, pool);
+                    if (!TimingResistantEqual(std::span{std::as_const(pool.tag).begin(), pool.tag.size()},
+                                              std::span{esperado.begin(), esperado.size()})) {
+                        throw JSONRPCError(RPC_WALLET_ERROR, "Falha de integridade no índice de recebimento.");
+                    }
+                }
+                auto records = ReadExtraRecords(*wallet, &key);
+                for (auto& entry : records) {
                     CKeyingMaterial secret;
                     UnlockReal26Record(*wallet, entry.record, key, secret);
+                }
+                if (deterministic) {
+                    if (records.size() != SEED_RECEIVE_COUNT) {
+                        throw JSONRPCError(RPC_WALLET_ERROR, "Estado de recuperação REAL-26 inválido.");
+                    }
+                    for (const auto& entry : records) RegisterReal26Address(*wallet, entry.record);
+                    RegisterReal26Address(*wallet, record);
                 }
             });
             return true;

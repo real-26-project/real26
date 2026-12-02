@@ -6,6 +6,7 @@ import copy
 from decimal import Decimal
 import hashlib
 import os
+import sqlite3
 import sys
 from pathlib import Path
 
@@ -132,9 +133,33 @@ class Real26Regtest(BitcoinTestFramework):
         nativa = minerador.get_wallet_rpc("frase-recuperada")
         entropia = carteira.decodificar_frase(frase).hex()
         endereco = nativa.initreal26seed(entropia, senha, True)
+        assert_equal(nativa.getreal26recoverystate(), "busca")
+        copia_pendente = Path(self.options.tmpdir) / "frase-pendente.dat"
+        nativa.backupwallet(str(copia_pendente))
+        # Simula a interrupção entre confirmar as chaves e registrar os endereços.
+        prefixo = bytes([len("walletdescriptor")]) + b"walletdescriptor"
+        with sqlite3.connect(copia_pendente) as copia:
+            exclusao = copia.execute(
+                "DELETE FROM main WHERE substr(key, 1, ?) = ? AND instr(value, ?) > 0",
+                (len(prefixo), prefixo, b"addr(r26"),
+            )
+            assert_equal(exclusao.rowcount, 17)
+        minerador.restorewallet("frase-pendente", str(copia_pendente))
+        pendente = minerador.get_wallet_rpc("frase-pendente")
+        assert_equal(pendente.getreal26recoverystate(), "busca")
+        pendente.walletpassphrase(senha, 60)
+        assert_raises_rpc_error(-4, "Registro de endereços incompleto", pendente.rescanblockchain, 0)
+        pendente.verifyreal26passphrase(senha)
+        pendente.rescanblockchain(0)
+        pendente.walletlock()
+        assert_equal(pendente.getreal26recoverystate(), "concluida")
+        assert_equal(len(blocos & {item["txid"] for item in pendente.listunspent(1)}), 2)
         nativa.walletpassphrase(senha, 60)
+        nativa.rescanblockchain(0, 0)
+        assert_equal(nativa.getreal26recoverystate(), "busca")
         nativa.rescanblockchain(0)
         nativa.walletlock()
+        assert_equal(nativa.getreal26recoverystate(), "concluida")
         assert_equal(len(nativa.listreal26addresses()), 17)
         recebimentos = {item["txid"] for item in nativa.listunspent(1)}
         assert_equal(len(blocos & recebimentos), 2)
@@ -142,6 +167,27 @@ class Real26Regtest(BitcoinTestFramework):
         [confirmado] = self.generatetodescriptor(minerador, 1, premio, sync_fun=self.no_op)
         assert gasto in minerador.getblock(confirmado)["tx"]
         assert_raises_rpc_error(-4, "Todos os endereços", nativa.getreal26address, senha)
+        backup = Path(self.options.tmpdir) / "frase-sem-indice.dat"
+        nativa.backupwallet(str(backup))
+        chave = bytes([len("real26seedpoolv1")]) + b"real26seedpoolv1"
+        with sqlite3.connect(backup) as copia:
+            exclusao = copia.execute("DELETE FROM main WHERE key = ?", (chave,))
+            assert_equal(exclusao.rowcount, 1)
+        minerador.restorewallet("frase-sem-indice", str(backup))
+        sem_indice = minerador.get_wallet_rpc("frase-sem-indice")
+        assert_raises_rpc_error(-4, "Índice de endereços ausente", sem_indice.getreal26address, senha)
+        assert_equal(sem_indice.listreal26addresses(), nativa.listreal26addresses())
+        backup = Path(self.options.tmpdir) / "frase-sem-chave-principal.dat"
+        nativa.backupwallet(str(backup))
+        chave = bytes([len("real26mldsa65v1")]) + b"real26mldsa65v1"
+        with sqlite3.connect(backup) as copia:
+            exclusao = copia.execute("DELETE FROM main WHERE key = ?", (chave,))
+            assert_equal(exclusao.rowcount, 1)
+        minerador.restorewallet("frase-sem-chave-principal", str(backup))
+        sem_principal = minerador.get_wallet_rpc("frase-sem-chave-principal")
+        sem_principal.walletpassphrase(senha, 60)
+        assert_raises_rpc_error(-4, "Chave principal ausente", sem_principal.getreal26address)
+        sem_principal.walletlock()
         assert_raises(ValueError, carteira.semente_endereco, bytes(32), 2, 0)
         assert_raises(ValueError, carteira.semente_endereco, bytes(32), 0, carteira.ENDERECOS_POR_RAMO_V1)
 

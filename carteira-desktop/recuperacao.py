@@ -33,3 +33,50 @@ def decodificar(frase):
     if valor & 255 != sha256(entropia).digest()[0]:
         raise ValueError("A frase de recuperação falhou na validação.")
     return entropia
+
+
+def copiar_frase_windows(janela, frase):
+    """Publica texto Unicode e a exclusão do histórico na mesma operação."""
+    import ctypes as c
+    from ctypes import wintypes as w
+
+    user = c.WinDLL("user32", use_last_error=True)
+    memoria = c.WinDLL("kernel32", use_last_error=True)
+    user.OpenClipboard.argtypes = [w.HWND]
+    user.RegisterClipboardFormatW.argtypes = [w.LPCWSTR]
+    user.RegisterClipboardFormatW.restype = w.UINT
+    user.SetClipboardData.argtypes = [w.UINT, w.HANDLE]
+    user.SetClipboardData.restype = w.HANDLE
+    memoria.GlobalAlloc.argtypes = [w.UINT, c.c_size_t]
+    memoria.GlobalAlloc.restype = w.HGLOBAL
+    memoria.GlobalLock.argtypes = [w.HGLOBAL]
+    memoria.GlobalLock.restype = c.c_void_p
+    memoria.GlobalUnlock.argtypes = [w.HGLOBAL]
+    memoria.GlobalFree.argtypes = [w.HGLOBAL]
+    memoria.GlobalFree.restype = w.HGLOBAL
+
+    formato = user.RegisterClipboardFormatW("ExcludeClipboardContentFromMonitorProcessing")
+    if not formato or not user.OpenClipboard(janela):
+        raise c.WinError(c.get_last_error())
+    try:
+        if not user.EmptyClipboard():
+            raise c.WinError(c.get_last_error())
+        # Coloque a proteção antes do texto, para evitar publicar a frase se ela falhar.
+        for tipo, dados in ((formato, bytes(4)), (13, (frase + "\0").encode("utf-16-le"))):
+            bloco = memoria.GlobalAlloc(0x0002, len(dados))  # GMEM_MOVEABLE
+            if not bloco:
+                raise c.WinError(c.get_last_error())
+            try:
+                ponteiro = memoria.GlobalLock(bloco)
+                if not ponteiro:
+                    raise c.WinError(c.get_last_error())
+                c.memmove(ponteiro, dados, len(dados))
+                memoria.GlobalUnlock(bloco)
+                if not user.SetClipboardData(tipo, bloco):
+                    raise c.WinError(c.get_last_error())
+                bloco = None  # O Windows assume a propriedade do bloco.
+            finally:
+                if bloco:
+                    memoria.GlobalFree(bloco)
+    finally:
+        user.CloseClipboard()

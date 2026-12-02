@@ -4,7 +4,7 @@
 import tkinter as tk
 
 from dialogos import SeletorCarteira
-from no_real26 import EnderecosEsgotados, MINIMO_SENHA_NOVA, SenhaIncorreta
+from no_real26 import EnderecosEsgotados, FraseNecessaria, MINIMO_SENHA_NOVA, SenhaIncorreta
 from recuperacao import decodificar, gerar_frase
 from tema import DOURADO, ERRO, FONTE, FUNDO, PAINEL, SUAVE, TEXTO, VERDE
 
@@ -136,6 +136,18 @@ class FluxosCarteira:
             return
 
         def falha(erro, mensagem):
+            if isinstance(erro, FraseNecessaria):
+                frase = self.pedir(self.t("Retomar recuperação"), self.t(str(erro)), show="●")
+                if frase:
+                    try:
+                        entropia = decodificar(frase)
+                    except ValueError as invalida:
+                        self.aviso(self.t("Retomar recuperação"), str(invalida), cor=ERRO)
+                    else:
+                        self.operacao(
+                            lambda: self.trocar_carteira(self.no.abrir, nome, senha, entropia), self.atualizar, falha
+                        )
+                return
             titulo = (
                 self.t("Senha incorreta")
                 if isinstance(erro, SenhaIncorreta)

@@ -42,6 +42,10 @@ class SenhaIncorreta(ErroNo):
     pass
 
 
+class FraseNecessaria(ErroNo):
+    pass
+
+
 class NoReal26:
     def __init__(self, datadir=None, porta=None, *, binarios=None, pares=(), compartilhado=False):
         self.nativo = binarios is not None
@@ -253,7 +257,7 @@ class NoReal26:
         if self.carteira is not None or nome in self.carteiras():
             raise ErroNo("Saia da carteira ativa e escolha um nome ainda não usado.")
 
-    def abrir(self, nome, senha):
+    def abrir(self, nome, senha, entropia=None):
         self.verificar_senha(senha)
         self.conferir_genese()
         if self.carteira is not None or nome not in self.carteiras():
@@ -264,6 +268,17 @@ class NoReal26:
         self.carteira = nome
         try:
             self.rpc("verifyreal26passphrase", senha, carteira=True)
+            etapa = self.rpc("getreal26recoverystate", carteira=True)
+            if etapa == "frase":
+                if entropia is None:
+                    raise FraseNecessaria("Informe as 24 palavras para concluir a inicialização.")
+                self.verificar_rede_recuperacao()
+                self.rpc("initreal26seed", entropia.hex(), senha, True, carteira=True)
+                etapa = "busca"
+            if etapa == "busca":
+                self.retomar_recuperacao(senha)
+            elif etapa != "concluida":
+                raise ErroNo("Estado de recuperação REAL-26 inválido.")
         except Exception:
             self.carteira = None
             if propria:
@@ -287,7 +302,7 @@ class NoReal26:
         if self.compartilhado:
             pares = self.pares_conectados()
             dados["pares"] = len(pares)
-            dados["sincronizando"] = cadeia["initialblockdownload"]
+            dados["sincronizando"] = cadeia["initialblockdownload"] or cadeia["blocks"] != cadeia["headers"]
             dados["pode_minerar"] = self.rede_pronta_para_minerar(cadeia, pares)
         if carteira:
             info = self.rpc("getwalletinfo", carteira=True)
@@ -331,12 +346,39 @@ class NoReal26:
         if not senha or not senha.strip() or any(c in senha for c in "\r\n\x00"):
             raise ErroNo("Informe uma senha válida em uma única linha.")
 
+    def verificar_rede_recuperacao(self):
+        cadeia = self.rpc("getblockchaininfo")
+        if self.compartilhado and (cadeia["initialblockdownload"] or cadeia["blocks"] != cadeia["headers"]):
+            raise ErroNo("Aguarde a sincronização da testnet antes de recuperar o saldo.")
+        if cadeia.get("pruneheight", 0) > 0:
+            raise ErroNo("A recuperação por palavras requer os blocos antigos. Use um nó com histórico completo.")
+
+    def retomar_recuperacao(self, senha):
+        self.verificar_rede_recuperacao()
+        self.desbloquear(senha, segundos=600)
+        try:
+            self.rpc("rescanblockchain", 0, carteira=True, timeout=600)
+        except subprocess.TimeoutExpired as erro:
+            try:
+                self.rpc("abortrescan", carteira=True)
+            except (ErroNo, subprocess.TimeoutExpired):
+                pass  # O nó mantém o estado pendente até a conclusão da busca.
+            raise ErroNo("Recuperação pendente. Abra a mesma carteira para tentar novamente.") from erro
+        finally:
+            self.bloquear_apos_falha()
+        if self.rpc("getreal26recoverystate", carteira=True) != "concluida":
+            raise ErroNo("Recuperação pendente. Abra a mesma carteira para tentar novamente.")
+
     def criar(self, senha, nome=CARTEIRA, *, entropia=None, recuperar=False):
         self.verificar_senha(senha)
         if len(senha.strip()) < MINIMO_SENHA_NOVA:
             raise ErroNo(f"Use pelo menos {MINIMO_SENHA_NOVA} caracteres na senha da nova carteira.")
         self.conferir_genese()
         self.verificar_nova_carteira(nome)
+        if recuperar:
+            if entropia is None:
+                raise ErroNo("Informe as 24 palavras.")
+            self.verificar_rede_recuperacao()
         self.rpc("createwallet", nome, False, False, senha)
         self.carteira = nome
         self.carteira_propria = True
@@ -344,17 +386,17 @@ class NoReal26:
             if entropia is not None:
                 endereco = self.rpc("initreal26seed", entropia.hex(), senha, recuperar, carteira=True)
                 if recuperar:
-                    self.desbloquear(senha, segundos=600)
-                    try:
-                        self.rpc("rescanblockchain", 0, carteira=True, timeout=600)
-                    finally:
-                        self.bloquear_apos_falha()
+                    self.retomar_recuperacao(senha)
                 return endereco
             self.desbloquear(senha)
             endereco = self.receber()
         except Exception:
             self.bloquear_apos_falha()
-            self.sair()
+            try:
+                self.sair()
+            except (ErroNo, subprocess.TimeoutExpired):
+                self.carteira = None
+                self.carteira_propria = False
             raise
         self.bloquear()
         return endereco

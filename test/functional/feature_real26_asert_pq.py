@@ -75,7 +75,10 @@ class Real26AsertPQ(BitcoinTestFramework):
             node.createwallet("laboratorio", passphrase="senha descartavel de ensaio", load_on_startup=True)
             carteira = node.get_wallet_rpc("laboratorio")
             carteira.walletpassphrase("senha descartavel de ensaio", 3600)
-            endereco = carteira.getreal26address()
+            if compartilhado:
+                endereco = carteira.initreal26seed(f"{node.index + 1:064x}", "senha descartavel de ensaio")
+            else:
+                endereco = carteira.getreal26address()
             assert endereco.startswith(prefixo)
             carteiras.append(carteira)
             premios.append(bytes.fromhex(node.validateaddress(endereco)["scriptPubKey"]))
