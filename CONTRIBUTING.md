@@ -4,7 +4,7 @@ Use os [Issues da REAL-26](https://github.com/real-26-project/real26/issues/new/
 
 ## Relate um problema
 
-Informe a versão ou revisão, seu sistema operacional e o perfil em uso, **Teste isolado** ou **Teste compartilhado**. Explique o que esperava, o que aconteceu e como repetir. Para incidentes de sincronização, inclua a altura da cadeia e o número de pares quando disponíveis. Revise logs e imagens antes de anexá-los.
+Informe a versão ou revisão, seu sistema operacional e o perfil de rede em uso, como **Teste compartilhado (v3)**. Explique o que esperava, o que aconteceu e como repetir. Para incidentes de sincronização, inclua a altura da cadeia e o número de pares quando disponíveis. Revise logs e imagens antes de anexá-los.
 
 ## Envie uma alteração
 
