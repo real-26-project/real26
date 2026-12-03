@@ -69,6 +69,8 @@ def generate(ci_type):
         "-B",
         "build",
         "-Werror=dev",
+        # The bundled libsecp256k1 still uses directory-scoped directives.
+        "-Wno-error=non-target-directive",
         "--preset=vs2026",
         # Using x64-windows-release for both host and target triplets
         # to ensure vcpkg builds only release packages, thereby optimizing

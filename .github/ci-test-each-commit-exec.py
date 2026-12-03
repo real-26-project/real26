@@ -29,6 +29,8 @@ def main():
         "-B",
         build_dir,
         "-Werror=dev",
+        # Older revisions use directory-scoped directives in bundled libraries.
+        "-Wno-error=non-target-directive",
         # Use clang++, because it is a bit faster and uses less memory than g++
         "-DCMAKE_C_COMPILER=clang",
         "-DCMAKE_CXX_COMPILER=clang++",
