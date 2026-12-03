@@ -242,7 +242,7 @@ class Real26Testnet(BitcoinTestFramework):
             inicio = Barrier(2)
 
             def enviar(valor):
-                rpc = principal.get_wallet_rpc("minerador")
+                rpc = principal.create_new_rpc_connection(mode="AUTHPROXY") / "wallet/minerador"
                 inicio.wait(timeout=15)
                 return rpc.sendreal26(recebedor, valor, Decimal("0.0001"), senha)
 
