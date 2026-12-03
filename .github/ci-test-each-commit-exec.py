@@ -29,6 +29,8 @@ def main():
         "-B",
         build_dir,
         "-Werror=dev",
+        # Older revisions use directory-scoped directives in bundled libraries.
+        "-Wno-error=non-target-directive",
         # Use clang++, because it is a bit faster and uses less memory than g++
         "-DCMAKE_C_COMPILER=clang",
         "-DCMAKE_CXX_COMPILER=clang++",
@@ -40,8 +42,9 @@ def main():
         "-DCMAKE_BUILD_TYPE=Debug",
         "-DCMAKE_COMPILE_WARNING_AS_ERROR=ON",
         "--preset=dev-mode",
-        # Tolerate unused (member) functions in intermediate commits in a pull request
-        "-DCMAKE_CXX_FLAGS=-Wno-error=unused-member-function -Wno-error=unused-function",
+        # Older revisions can emit these warnings before the corresponding fixes.
+        "-DCMAKE_CXX_FLAGS=-Wno-error=unused-member-function -Wno-error=unused-function"
+        " -Wno-error=mismatched-tags -Wno-error=unreachable-code",
     ])
 
     if run(["cmake", "--build", build_dir, "-j", str(num_procs)], check=False).returncode != 0:

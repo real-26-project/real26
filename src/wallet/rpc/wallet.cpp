@@ -1137,6 +1137,7 @@ RPCMethod abortrescan();
 RPCMethod getreal26address();
 RPCMethod listreal26addresses();
 RPCMethod initreal26seed();
+RPCMethod getreal26recoverystate();
 RPCMethod sendreal26();
 RPCMethod sendreal26many();
 RPCMethod verifyreal26passphrase();
@@ -1149,6 +1150,7 @@ std::span<const CRPCCommand> GetWalletRPCCommands()
         {"wallet", &getreal26address},
         {"wallet", &listreal26addresses},
         {"wallet", &initreal26seed},
+        {"wallet", &getreal26recoverystate},
         {"wallet", &sendreal26},
         {"wallet", &sendreal26many},
         {"wallet", &verifyreal26passphrase},

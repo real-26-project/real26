@@ -31,6 +31,7 @@
 #include <iterator>
 #include <map>
 #include <span>
+#include <string_view>
 #include <utility>
 
 using namespace util::hex_literals;

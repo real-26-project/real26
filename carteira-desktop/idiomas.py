@@ -50,6 +50,18 @@ Guarde as 24 palavras na ordem exibida. Se copiar, cole apenas em um local segur
 Já guardei¦I saved them¦Ya las guardé
 Copiar 24 palavras¦Copy 24 words¦Copiar 24 palabras
 Palavras copiadas¦Words copied¦Palabras copiadas
+Chave principal ausente. Recupere a carteira com as 24 palavras.¦Main key missing. Recover the wallet with the 24 words.¦Falta la clave principal. Recupera la cartera con las 24 palabras.
+Recuperação pendente. Abra a mesma carteira para tentar novamente.¦Recovery pending. Open the same wallet to try again.¦Recuperación pendiente. Abre la misma cartera para volver a intentarlo.
+Informe as 24 palavras para concluir a inicialização.¦Enter the 24 words to finish wallet initialization.¦Introduce las 24 palabras para terminar la inicialización.
+Estado de recuperação REAL-26 inválido.¦Invalid REAL-26 recovery state.¦El estado de recuperación de REAL-26 no es válido.
+Registro de endereços incompleto. Abra a mesma carteira para retomar.¦Address registration incomplete. Open the same wallet to resume.¦Registro de direcciones incompleto. Abre la misma cartera para continuar.
+Retomar recuperação¦Resume recovery¦Reanudar recuperación
+Saldo em verificação¦Verifying balance¦Verificando saldo
+Aguarde a sincronização da testnet antes de recuperar o saldo.¦Wait for the testnet to sync before recovering the balance.¦Espera a que la red de pruebas se sincronice antes de recuperar el saldo.
+A recuperação por palavras requer os blocos antigos. Use um nó com histórico completo.¦Recovery by words requires older blocks. Use a node with the complete history.¦La recuperación por palabras requiere bloques antiguos. Usa un nodo con historial completo.
+Outros aplicativos podem ler a frase copiada. Cole apenas em um local seguro.¦Other applications can read the copied phrase. Only paste it in a secure location.¦Otras aplicaciones pueden leer la frase copiada. Pégala solo en un lugar seguro.
+Não foi possível copiar a frase com proteção. Tente novamente ou anote as palavras.¦Could not copy the phrase with clipboard protection. Try again or write down the words.¦No se pudo copiar la frase con protección. Inténtalo de nuevo o anota las palabras.
+Índice de endereços ausente. Recupere a carteira com as 24 palavras.¦Address index missing. Recover the wallet with the 24 words.¦Falta el índice de direcciones. Recupera la cartera con las 24 palabras.
 Zona de perigo¦Danger zone¦Zona de peligro
 Carteiras ocultas. Use a Zona de perigo para exibi-las.¦Wallets are hidden. Use the Danger zone to show them.¦Hay carteras ocultas. Usa la Zona de peligro para mostrarlas.
 {0} (oculta)¦{0} (hidden)¦{0} (oculta)
@@ -144,7 +156,7 @@ Enviar REAL-26¦Send REAL-26¦Enviar REAL-26
 Endereço do destinatário¦Recipient's address¦Dirección del destinatario
 Valor¦Amount¦Importe
 Senha da carteira¦Wallet password¦Contraseña de la cartera
-A carteira usará o endereço principal porque os 16 endereços já foram reservados.¦The wallet will use its primary address because all 16 addresses have been reserved.¦La cartera usará su dirección principal porque ya se reservaron las 16 direcciones.
+A carteira usará o endereço principal. Não há novos endereços disponíveis.¦The wallet will use its primary address. No new addresses are available.¦La cartera usará su dirección principal. No hay direcciones nuevas disponibles.
 Confirmar envio de teste¦Confirm test payment¦Confirmar pago de prueba
 Rede de teste isolada¦Isolated test network¦Red de prueba aislada
 Rede de teste compartilhada¦Shared test network¦Red de prueba compartida

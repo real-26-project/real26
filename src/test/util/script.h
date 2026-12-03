@@ -6,8 +6,14 @@
 #define BITCOIN_TEST_UTIL_SCRIPT_H
 
 #include <crypto/sha256.h>
+#include <script/interpreter.h>
 #include <script/script.h>
 #include <script/verify_flags.h>
+
+// Bitcoin test vectors do not select the network-specific REAL-26 rules.
+inline constexpr int BITCOIN_SCRIPT_VERIFY_FLAGS_BITS = static_cast<int>(SCRIPT_VERIFY_REAL26_MLDSA65);
+inline constexpr auto BITCOIN_SCRIPT_VERIFY_FLAGS = script_verify_flags::from_int(
+    (script_verify_flags::value_type{1} << BITCOIN_SCRIPT_VERIFY_FLAGS_BITS) - 1);
 
 static const std::vector<uint8_t> WITNESS_STACK_ELEM_OP_TRUE{uint8_t{OP_TRUE}};
 static const CScript P2WSH_OP_TRUE{

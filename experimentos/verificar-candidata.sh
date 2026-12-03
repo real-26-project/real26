@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # Distribuído sob a licença MIT. Consulte COPYING.
+export LC_ALL=C.UTF-8
 set -euo pipefail
 
 raiz=$(cd "$(dirname "$0")/.." && pwd)

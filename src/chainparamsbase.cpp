@@ -118,7 +118,7 @@ void SelectBaseParams(const ChainType chain)
         }
 #ifndef REAL26_EXPERIMENTAL_MLDSA65
         throw std::runtime_error("Esta compilação não inclui o suporte ML-DSA-65 exigido por -real26test.");
-#endif
+#else
         if (gArgs.IsArgSet("-testactivationheight") || gArgs.IsArgSet("-vbparams")) {
             throw std::runtime_error("A testnet REAL-26 usa regras de ativação fixas.");
         }
@@ -133,6 +133,7 @@ void SelectBaseParams(const ChainType chain)
         globalChainBaseParams = real26_test_refs ? std::make_unique<CBaseChainParams>("real26testrefs", 29783)
                                                 : std::make_unique<CBaseChainParams>("real26testnet", 29763);
         return;
+#endif
     }
     if (real26_dev) {
         if (chain != ChainType::REGTEST) {
@@ -140,14 +141,14 @@ void SelectBaseParams(const ChainType chain)
         }
 #ifndef REAL26_EXPERIMENTAL_MLDSA65
         throw std::runtime_error("Esta compilação não inclui o suporte ML-DSA-65 exigido por -real26dev.");
-#endif
-#ifdef REAL26_BENCH_15M
+#elif defined(REAL26_BENCH_15M)
         globalChainBaseParams = std::make_unique<CBaseChainParams>("real26bench15m-pq", 29753);
+        return;
 #else
         globalChainBaseParams = real26_refs ? std::make_unique<CBaseChainParams>("real26refs-v2", 29773)
                                            : std::make_unique<CBaseChainParams>("real26mldsa-pq", 29743);
-#endif
         return;
+#endif
     }
     globalChainBaseParams = CreateBaseChainParams(chain);
 }
