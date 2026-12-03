@@ -180,7 +180,7 @@ class FluxosCarteira:
             if reutilizado:
                 self.aviso(
                     self.t("Receber REAL-26"),
-                    self.t("A carteira usará o endereço principal porque os 16 endereços já foram reservados."),
+                    self.t("A carteira usará o endereço principal. Não há novos endereços disponíveis."),
                 )
             self.exibir_endereco(endereco)
 

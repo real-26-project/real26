@@ -267,13 +267,13 @@ class NoReal26:
             self.rpc("loadwallet", nome, False)
         self.carteira = nome
         try:
-            self.rpc("verifyreal26passphrase", senha, carteira=True)
+            self.rpc("verifyreal26passphrase", senha, carteira=True, timeout=120)
             etapa = self.rpc("getreal26recoverystate", carteira=True)
             if etapa == "frase":
                 if entropia is None:
                     raise FraseNecessaria("Informe as 24 palavras para concluir a inicialização.")
                 self.verificar_rede_recuperacao()
-                self.rpc("initreal26seed", entropia.hex(), senha, True, carteira=True)
+                self.rpc("initreal26seed", entropia.hex(), senha, True, carteira=True, timeout=120)
                 etapa = "busca"
             if etapa == "busca":
                 self.retomar_recuperacao(senha)
@@ -384,7 +384,7 @@ class NoReal26:
         self.carteira_propria = True
         try:
             if entropia is not None:
-                endereco = self.rpc("initreal26seed", entropia.hex(), senha, recuperar, carteira=True)
+                endereco = self.rpc("initreal26seed", entropia.hex(), senha, recuperar, carteira=True, timeout=120)
                 if recuperar:
                     self.retomar_recuperacao(senha)
                 return endereco

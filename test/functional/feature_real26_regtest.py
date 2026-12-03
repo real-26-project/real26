@@ -82,6 +82,7 @@ class Real26Regtest(BitcoinTestFramework):
         self.testar_gasto(minerador, par)
         self.testar_carteira_core(minerador, par)
         self.testar_descoberta_por_frase(minerador)
+        self.testar_endereco_alto(minerador)
 
     def testar_descoberta_por_frase(self, minerador):
         from experimentos.mldsa65 import carteira
@@ -129,6 +130,12 @@ class Real26Regtest(BitcoinTestFramework):
         [confirmacao] = self.generatetodescriptor(minerador, 1, premio, sync_fun=self.no_op)
         assert txid in minerador.getblock(confirmacao)["tx"]
 
+        entropia_bytes = carteira.decodificar_frase(frase)
+        semente_alta = carteira.semente_endereco(entropia_bytes, 0, 1023, limite=1024)
+        publica_alta = carteira.executar_assinador(ferramenta, "derivar-publica-v1", semente_alta)
+        descritor_alto = f"raw(5220{carteira.compromisso(publica_alta).hex()})"
+        [bloco_alto] = self.generatetodescriptor(minerador, 1, descritor_alto, sync_fun=self.no_op)
+        txid_alto = minerador.getblock(bloco_alto)["tx"][0]
         minerador.createwallet("frase-recuperada", passphrase=senha)
         nativa = minerador.get_wallet_rpc("frase-recuperada")
         entropia = carteira.decodificar_frase(frase).hex()
@@ -143,7 +150,7 @@ class Real26Regtest(BitcoinTestFramework):
                 "DELETE FROM main WHERE substr(key, 1, ?) = ? AND instr(value, ?) > 0",
                 (len(prefixo), prefixo, b"addr(r26"),
             )
-            assert_equal(exclusao.rowcount, 17)
+            assert_equal(exclusao.rowcount, 1025)
         minerador.restorewallet("frase-pendente", str(copia_pendente))
         pendente = minerador.get_wallet_rpc("frase-pendente")
         assert_equal(pendente.getreal26recoverystate(), "busca")
@@ -160,9 +167,10 @@ class Real26Regtest(BitcoinTestFramework):
         nativa.rescanblockchain(0)
         nativa.walletlock()
         assert_equal(nativa.getreal26recoverystate(), "concluida")
-        assert_equal(len(nativa.listreal26addresses()), 17)
+        assert_equal(len(nativa.listreal26addresses()), 1025)
         recebimentos = {item["txid"] for item in nativa.listunspent(1)}
         assert_equal(len(blocos & recebimentos), 2)
+        assert_equal(nativa.gettransaction(txid_alto)["details"][0]["category"], "immature")
         gasto = nativa.sendreal26(endereco, Decimal("1"), Decimal("0.0001"), senha)
         [confirmado] = self.generatetodescriptor(minerador, 1, premio, sync_fun=self.no_op)
         assert gasto in minerador.getblock(confirmado)["tx"]
@@ -190,6 +198,47 @@ class Real26Regtest(BitcoinTestFramework):
         sem_principal.walletlock()
         assert_raises(ValueError, carteira.semente_endereco, bytes(32), 2, 0)
         assert_raises(ValueError, carteira.semente_endereco, bytes(32), 0, carteira.ENDERECOS_POR_RAMO_V1)
+
+    def testar_endereco_alto(self, minerador):
+        from experimentos.mldsa65 import carteira
+
+        ambiente = self.config["environment"]
+        ferramenta = Path(ambiente["BUILDDIR"]) / "bin" / ("real26_mldsa65_sign_test" + ambiente["EXEEXT"])
+        frase = carteira.gerar_frase()
+        entropia = carteira.decodificar_frase(frase)
+        limite = carteira.RECEBIMENTOS_CANDIDATOS
+        indice = limite - 1
+        assert_equal(carteira.semente_endereco(entropia, 0, 15),
+                     carteira.semente_endereco(entropia, 0, 15, limite=limite))
+        assert_raises(ValueError, carteira.semente_endereco, entropia, 0, limite, limite=limite)
+
+        semente = carteira.semente_endereco(entropia, 0, indice, limite=limite)
+        publica = carteira.executar_assinador(ferramenta, "derivar-publica-v1", semente)
+        script = f"5220{carteira.compromisso(publica).hex()}"
+        [bloco] = self.generatetodescriptor(minerador, 1, f"raw({script})", sync_fun=self.no_op)
+        esperado = minerador.getblock(bloco)["tx"][0]
+
+        # Nenhum dos 1023 índices anteriores precisa ter recebido um pagamento.
+        achados = carteira.descobrir_saidas(frase, ferramenta, minerador.scantxoutset,
+                                           recebimentos=limite, trocos=1)
+        [((ramo, indice_achado), saida)] = achados
+        assert_equal((ramo, indice_achado, saida["txid"]), (0, indice, esperado))
+
+        arquivo = Path(self.options.tmpdir) / "recuperacao-indice-alto"
+        senha = "senha descartavel do indice alto"
+        assert_equal(carteira.criar_carteira(arquivo, senha, ferramenta, frase=frase,
+                                            caminho=(ramo, indice_achado), limite=limite), publica)
+        premio = f"raw({SCRIPT_MINERACAO.hex()})"
+        self.generatetodescriptor(minerador, 100, premio, sync_fun=self.no_op)
+        valor = int(saida["amount"] * COIN)
+        tx = CTransaction()
+        tx.version = 2
+        tx.vin = [CTxIn(COutPoint(int(esperado, 16), saida["vout"]))]
+        tx.vout = [CTxOut(valor - 10_000, SCRIPT_MINERACAO)]
+        carteira.assinar_com_arquivo(tx, [CTxOut(valor, bytes.fromhex(script))], arquivo, senha, ferramenta)
+        gasto = minerador.sendrawtransaction(tx.serialize().hex())
+        [confirmado] = self.generatetodescriptor(minerador, 1, premio, sync_fun=self.no_op)
+        assert gasto in minerador.getblock(confirmado)["tx"]
 
     def testar_gasto(self, minerador, par):
         ambiente = self.config["environment"]

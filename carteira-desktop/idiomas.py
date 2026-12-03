@@ -156,7 +156,7 @@ Enviar REAL-26¦Send REAL-26¦Enviar REAL-26
 Endereço do destinatário¦Recipient's address¦Dirección del destinatario
 Valor¦Amount¦Importe
 Senha da carteira¦Wallet password¦Contraseña de la cartera
-A carteira usará o endereço principal porque os 16 endereços já foram reservados.¦The wallet will use its primary address because all 16 addresses have been reserved.¦La cartera usará su dirección principal porque ya se reservaron las 16 direcciones.
+A carteira usará o endereço principal. Não há novos endereços disponíveis.¦The wallet will use its primary address. No new addresses are available.¦La cartera usará su dirección principal. No hay direcciones nuevas disponibles.
 Confirmar envio de teste¦Confirm test payment¦Confirmar pago de prueba
 Rede de teste isolada¦Isolated test network¦Red de prueba aislada
 Rede de teste compartilhada¦Shared test network¦Red de prueba compartida

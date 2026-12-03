@@ -52,8 +52,10 @@ def testar(binarios, pasta, porta):
         no.sair()
         frase = gerar_frase()
         destino_principal = no.criar(senha_destino, "destino", entropia=decodificar(frase))
-        destino = no.novo_endereco(senha_destino)
-        assert destino != destino_principal and no.estado()["bloqueada"]
+        emitidos = [no.novo_endereco(senha_destino) for _ in range(16)]
+        destino = emitidos[-1]
+        assert len(set([destino_principal, *emitidos])) == 17 and no.estado()["bloqueada"]
+        assert len(no.rpc("listreal26addresses", carteira=True)) == 1025
         no.sair()
         no.abrir("origem", senha)
 
@@ -132,6 +134,11 @@ def testar(binarios, pasta, porta):
             raise AssertionError("Abriu carteira sem pedir as palavras.")
         no.abrir("sem-frase", senha_destino, decodificar(frase))
         assert no.rpc("gettransaction", txid, carteira=True)["amount"] == 1
+        gasto, aviso = no.enviar(origem, "0.9999", "0.0001", senha_destino)
+        assert not aviso
+        no.rpc("generatetoaddress", 1, origem, 100_000_000)
+        assert no.rpc("gettransaction", gasto, carteira=True)["confirmations"] == 1
+        assert no.rpc("listunspent", 1, carteira=True) == []
         no.sair()
 
         no.restaurar(str(backup), "recuperada")
@@ -210,7 +217,8 @@ def main():
     with TemporaryDirectory(prefix="real26-teste-nativo-") as pasta:
         testar(args.binarios, Path(pasta), porta_local())
         testar_partida_testnet(args.binarios, Path(pasta))
-    print("Nó nativo validado: pagamento confirmado, backup restaurado e cadeia preservada após reinício.")
+    print("Nó nativo validado: pagamento no 17º endereço, recuperação por frase e gasto confirmado.")
+    print("Backup restaurado e cadeia preservada após reinício.")
     print("Testnet compartilhada validada a partir do gênese com dois nós e o alvo inicial esperado.")
 
 

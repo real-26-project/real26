@@ -10,7 +10,7 @@ No teste compartilhado, se precisar conectar a outro nó, escolha **Adicionar n�
 
 ## Crie ou recupere uma carteira
 
-Em **Criar carteira**, defina uma senha de pelo menos 12 caracteres, guarde as 24 palavras em ordem e confirme a frase. Use **Copiar 24 palavras** se preferir colar a frase em um local seguro. O Windows recebe a instrução para excluir a frase do histórico e da sincronização da área de transferência. Outros aplicativos ainda podem ler o conteúdo copiado. A carteira limpa a frase após um minuto se ela ainda estiver na área de transferência. Quem tiver as palavras poderá recuperar e gastar os fundos. A carteira tem 16 endereços de recebimento e um endereço de troco derivados da frase.
+Em **Criar carteira**, defina uma senha de pelo menos 12 caracteres, guarde as 24 palavras em ordem e confirme a frase. Use **Copiar 24 palavras** se preferir colar a frase em um local seguro. O Windows recebe a instrução para excluir a frase do histórico e da sincronização da área de transferência. Outros aplicativos ainda podem ler o conteúdo copiado. A carteira limpa a frase após um minuto se ela ainda estiver na área de transferência. Quem tiver as palavras poderá recuperar e gastar os fundos. A candidata com reserva ampliada cria 1.024 endereços de recebimento e um de troco. As carteiras já criadas na v0.3.1 conservam a reserva original de 16 endereços.
 
 ### Recuperação por frase
 
