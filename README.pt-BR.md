@@ -275,7 +275,7 @@ A carteira nativa usa Python com Tk, inicia o nó local quando necessário e ver
 
 ### Instalador Windows x64
 
-Baixe o instalador na [prévia v0.3.1](https://github.com/real-26-project/real26/releases/tag/testnet-v0.3.1) e [verifique o download](README.md#verificação-dos-downloads-da-real-26). A instalação inclui Python com Tk, o minerador e os executáveis nativos. O atalho **REAL-26 Carteira Nativa** abre na testnet v3 e tenta conectar automaticamente ao nó inicial. A cadeia e as carteiras ficam em `%LOCALAPPDATA%\REAL-26\No-testnet-ASERT-v3`. A desinstalação preserva esses dados.
+Baixe o instalador na [prévia v0.3.2](https://github.com/real-26-project/real26/releases/tag/testnet-v0.3.2) e [verifique o download](README.md#verificação-dos-downloads-da-real-26). A instalação inclui Python com Tk, o minerador e os executáveis nativos. O atalho **REAL-26 Carteira Nativa** abre na testnet v3 e tenta conectar automaticamente ao nó inicial. A cadeia e as carteiras ficam em `%LOCALAPPDATA%\REAL-26\No-testnet-ASERT-v3`. A desinstalação preserva esses dados.
 
 ### Compilar e empacotar a edição nativa
 

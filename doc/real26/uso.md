@@ -2,15 +2,15 @@
 
 ## Abra a testnet v3
 
-1. Baixe o [instalador Windows x64 da prévia v0.3.1](https://github.com/real-26-project/real26/releases/tag/testnet-v0.3.1) e [verifique o download](../../README.md#verificação-dos-downloads-da-real-26).
+1. Baixe o [instalador Windows x64 da prévia v0.3.2](https://github.com/real-26-project/real26/releases/tag/testnet-v0.3.2) e [verifique o download](../../README.md#verificação-dos-downloads-da-real-26).
 2. Abra **REAL-26 Carteira Nativa** pelo atalho. A carteira abre na testnet v3 e tenta se conectar ao nó inicial.
-3. Aguarde a conexão e a sincronização antes de recuperar o saldo ou minerar. Se já usa a v3, feche a carteira antes de atualizar. A v0.3.1 mantém a mesma rede e os saldos da v3.
+3. Aguarde a conexão e a sincronização antes de recuperar o saldo ou minerar. Se já usa a v3, feche a carteira antes de atualizar. A v0.3.2 mantém a mesma rede e os saldos da v3.
 
 No teste compartilhado, se precisar conectar a outro nó, escolha **Adicionar nó** e informe `host:29838`. Para IPv6, use `[IPv6]:29838`. Seu endereço IP fica visível aos pares com os quais você se conecta.
 
 ## Crie ou recupere uma carteira
 
-Em **Criar carteira**, defina uma senha de pelo menos 12 caracteres, guarde as 24 palavras em ordem e confirme a frase. Use **Copiar 24 palavras** se preferir colar a frase em um local seguro. O Windows recebe a instrução para excluir a frase do histórico e da sincronização da área de transferência. Outros aplicativos ainda podem ler o conteúdo copiado. A carteira limpa a frase após um minuto se ela ainda estiver na área de transferência. Quem tiver as palavras poderá recuperar e gastar os fundos. A candidata com reserva ampliada cria 1.024 endereços de recebimento e um de troco. As carteiras já criadas na v0.3.1 conservam a reserva original de 16 endereços.
+Em **Criar carteira**, defina uma senha de pelo menos 12 caracteres, guarde as 24 palavras em ordem e confirme a frase. Use **Copiar 24 palavras** se preferir colar a frase em um local seguro. O Windows recebe a instrução para excluir a frase do histórico e da sincronização da área de transferência. Outros aplicativos ainda podem ler o conteúdo copiado. A carteira limpa a frase após um minuto se ela ainda estiver na área de transferência. Quem tiver as palavras poderá recuperar e gastar os fundos. A v0.3.2 cria 1.024 endereços de recebimento e um de troco. As carteiras já criadas na v0.3.1 conservam a reserva original de 16 endereços.
 
 ### Recuperação por frase
 
