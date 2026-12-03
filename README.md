@@ -18,7 +18,7 @@ A testnet v3 começa em uma cadeia nova e usa endereços que começam com `r26v1
 - [Instalação do nó, compilação e testes](INSTALL.md)
 - [Guia de integração para corretoras e serviços de pagamento](doc/real26/integracao.md)
 - [Mapa do código da REAL-26](doc/real26/codigo.md)
-- [Notas técnicas e resultados dos ensaios](README.pt-BR.md)
+- [Documentação técnica e compilação](README.pt-BR.md)
 - [Como contribuir](CONTRIBUTING.md) · [Política de segurança](SECURITY.md)
 
 ## Verificação dos downloads da REAL-26
