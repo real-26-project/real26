@@ -10,7 +10,7 @@ body:
     id: ambiente
     attributes:
       label: Versão e sistema operacional
-      placeholder: testnet-v0.2.0, Windows 11 x64
+      placeholder: testnet-v0.3.2, Windows 11 x64
     validations:
       required: true
   - type: dropdown

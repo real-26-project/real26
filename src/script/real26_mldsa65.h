@@ -7,8 +7,8 @@
 
 #include <span>
 
-class CMutableTransaction;
-class PrecomputedTransactionData;
+struct CMutableTransaction;
+struct PrecomputedTransactionData;
 // Domínios distintos impedem a reutilização de assinaturas entre as redes.
 inline const uint256 REAL26_DEV_GENESIS{"26df5874074ef2b195f095a7f38d13db0dbf22e11b4ab1b22d881303fc408905"};
 inline const uint256 REAL26_TEST_GENESIS{"000f21da01c7bb9dfb2a2e1c441c1b22587639216626312523249fc990eceaa4"};

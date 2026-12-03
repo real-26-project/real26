@@ -17,6 +17,9 @@
 using interfaces::FoundBlock;
 
 namespace wallet {
+#ifdef REAL26_EXPERIMENTAL_MLDSA65
+void FinalizeReal26Recovery(CWallet& wallet, const uint256& scanned_tip);
+#endif
 static void WalletTxToJSON(const CWallet& wallet, const CWalletTx& wtx, UniValue& entry)
     EXCLUSIVE_LOCKS_REQUIRED(wallet.cs_wallet)
 {
@@ -936,6 +939,11 @@ RPCMethod rescanblockchain()
         throw JSONRPCError(RPC_MISC_ERROR, "Rescan aborted.");
     } // no default case, so the compiler can warn about missing cases
     UniValue response(UniValue::VOBJ);
+#ifdef REAL26_EXPERIMENTAL_MLDSA65
+    if (start_height == 0 && !stop_height && result.last_scanned_height) {
+        FinalizeReal26Recovery(wallet, result.last_scanned_block);
+    }
+#endif
     response.pushKV("start_height", start_height);
     response.pushKV("stop_height", result.last_scanned_height ? *result.last_scanned_height : UniValue());
     return response;

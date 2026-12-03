@@ -37,7 +37,7 @@ add_library(bitcoin_wallet STATIC EXCLUDE_FROM_ALL
 )
 if(REAL26_EXPERIMENTAL_MLDSA65)
   target_sources(bitcoin_wallet PRIVATE rpc/real26.cpp)
-  set_property(SOURCE rpc/wallet.cpp APPEND PROPERTY COMPILE_DEFINITIONS REAL26_EXPERIMENTAL_MLDSA65)
+  set_property(SOURCE rpc/wallet.cpp rpc/transactions.cpp APPEND PROPERTY COMPILE_DEFINITIONS REAL26_EXPERIMENTAL_MLDSA65)
   target_link_libraries(bitcoin_wallet PRIVATE OQS::oqs)
 endif()
 target_link_libraries(bitcoin_wallet

@@ -6,7 +6,7 @@ Para instalar e usar a carteira na testnet, siga o [guia da REAL-26](doc/real26/
 
 ## Nó da testnet no Ubuntu 24.04 x86_64
 
-Baixe o pacote Ubuntu na [release da testnet v3](https://github.com/real-26-project/real26/releases/tag/testnet-v0.3.0) e [verifique o download](README.md#verificação-dos-downloads-da-real-26). As releases anteriores usam outra cadeia. Tenha a biblioteca de execução `libsqlite3-0` instalada. Depois, extraia o pacote e entre no diretório de extração.
+Baixe o pacote Ubuntu na [release da testnet v3](https://github.com/real-26-project/real26/releases/tag/testnet-v0.3.2) e [verifique o download](README.md#verificação-dos-downloads-da-real-26). As versões da testnet v2 usam outra cadeia. Tenha a biblioteca de execução `libsqlite3-0` instalada. Depois, extraia o pacote e entre no diretório de extração.
 
 Use uma pasta de dados própria para o nó. O exemplo abaixo usa a lista de pares publicada no repositório. Copie o endereço atual do [arquivo de pares iniciais](carteira-desktop/pares-testnet.txt) para a variável `PAR`.
 
@@ -28,13 +28,15 @@ mkdir -p "$DADOS"
 
 O pacote também inclui `real26-testnet.service` para implantação como serviço. Para aceitar conexões de outros nós, use a porta **P2P TCP 29838**. Mantenha a porta **RPC 29837** restrita ao loopback e autenticada pelo cookie.
 
+[Integração para depósitos e saques na testnet](doc/real26/integracao.md).
+
 ## Compile e teste
 
 - [Compilação e verificação da REAL-26 no Linux](README.pt-BR.md#compilação-e-verificação)
 - [Dependência ML-DSA-65](README.pt-BR.md#dependência-ml-dsa-65)
 - [Compilação e empacotamento da carteira Windows](README.pt-BR.md#compilar-e-empacotar-a-edição-nativa)
 
-Após compilar com ML-DSA-65 e com o limite normal de peso, rode as oito suítes funcionais da REAL-26 a partir da raiz do repositório.
+Após compilar com ML-DSA-65 e com o limite normal de peso, rode as nove suítes funcionais da REAL-26 a partir da raiz do repositório.
 
 ```bash
 bash experimentos/verificar-candidata.sh build
@@ -51,4 +53,4 @@ python3 contrib/real26/gerar_pacote_ubuntu.py --binarios build/bin \
   --saida releases/REAL-26-No-Testnet-Ubuntu-24.04-x86_64.tar.gz
 ```
 
-A automação [REAL-26](.github/workflows/real26.yml) executa as oito suítes com ML-DSA-65 e valida o pacote no Ubuntu 24.04. As execuções publicam o relatório de testes e o pacote de validação como artefatos do GitHub Actions.
+A automação [REAL-26](.github/workflows/real26.yml) executa as nove suítes com ML-DSA-65 e valida o pacote no Ubuntu 24.04. As execuções publicam o relatório de testes e o pacote de validação como artefatos do GitHub Actions.

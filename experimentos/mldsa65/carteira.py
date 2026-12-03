@@ -30,6 +30,7 @@ FORMATO = b"REAL26-CARTEIRA-2"
 TAM_PUBLICA = 1952
 TAM_PRIVADA = 4032
 ENDERECOS_POR_RAMO_V1 = 16
+RECEBIMENTOS_CANDIDATOS = 1024
 TAM_ENVELOPE = len(FORMATO) + 16 + 12 + TAM_PUBLICA + TAM_PRIVADA + 16
 
 
@@ -49,22 +50,26 @@ def executar_assinador(assinador, comando, dados=None):
         raise ValueError(detalhe or "O assinador local falhou.") from erro
 
 
-def semente_endereco(entropia, ramo, indice):
+def semente_endereco(entropia, ramo, indice, *, limite=ENDERECOS_POR_RAMO_V1):
     """Deriva uma chave de teste com domínios separados para recebimento e troco."""
-    if len(entropia) != 32 or ramo not in (0, 1) or not 0 <= indice < ENDERECOS_POR_RAMO_V1:
+    if (len(entropia) != 32 or ramo not in (0, 1) or
+            not 1 <= limite <= RECEBIMENTOS_CANDIDATOS or not 0 <= indice < limite):
         raise ValueError("Entropia, ramo ou índice de endereço inválido.")
     caminho = struct.pack(">BI", ramo, indice)
     return hashlib.shake_256(b"REAL26/MLDSA65/AddressSeed/v1\x00" + caminho + entropia).digest(32)
 
 
-def descobrir_saidas(frase, assinador, scantxoutset):
-    """Busca as saídas não gastas em todos os endereços do formato experimental v1."""
+def descobrir_saidas(frase, assinador, scantxoutset, *, recebimentos=ENDERECOS_POR_RAMO_V1, trocos=ENDERECOS_POR_RAMO_V1):
+    """Busca as saídas não gastas em todos os endereços do intervalo experimental."""
+    if not 1 <= recebimentos <= RECEBIMENTOS_CANDIDATOS or not 1 <= trocos <= ENDERECOS_POR_RAMO_V1:
+        raise ValueError("Intervalo de recuperação inválido.")
     entropia = decodificar_frase(frase)
     caminhos_por_script = {}
     descritores = []
-    for ramo in (0, 1):
-        for indice in range(ENDERECOS_POR_RAMO_V1):
-            publica = executar_assinador(assinador, "derivar-publica-v1", semente_endereco(entropia, ramo, indice))
+    for ramo, limite in enumerate((recebimentos, trocos)):
+        for indice in range(limite):
+            semente = semente_endereco(entropia, ramo, indice, limite=limite)
+            publica = executar_assinador(assinador, "derivar-publica-v1", semente)
             if len(publica) != TAM_PUBLICA:
                 raise ValueError("O assinador retornou uma chave pública inválida.")
             script = "5220" + compromisso(publica).hex()
@@ -77,7 +82,7 @@ def descobrir_saidas(frase, assinador, scantxoutset):
     return [(caminhos_por_script[saida["scriptPubKey"]], saida) for saida in pesquisa["unspents"]]
 
 
-def criar_carteira(arquivo, senha, assinador, *, frase=None, caminho=None):
+def criar_carteira(arquivo, senha, assinador, *, frase=None, caminho=None, limite=ENDERECOS_POR_RAMO_V1):
     dados = serializar_senha(senha)
     if frase is None:
         if caminho is not None:
@@ -88,7 +93,7 @@ def criar_carteira(arquivo, senha, assinador, *, frase=None, caminho=None):
         if caminho is None:
             semente = hashlib.shake_256(b"REAL26/MLDSA65/WalletSeed/v1\x00" + entropia).digest(32)
         else:
-            semente = semente_endereco(entropia, *caminho)
+            semente = semente_endereco(entropia, *caminho, limite=limite)
         resposta = executar_assinador(assinador, "restaurar-carteira-v1", dados + semente)
     publica, envelope = resposta[:TAM_PUBLICA], resposta[TAM_PUBLICA:]
     validar_envelope(envelope)

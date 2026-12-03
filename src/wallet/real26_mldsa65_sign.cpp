@@ -8,6 +8,7 @@
 #include <script/real26_mldsa65.h>
 #include <streams.h>
 #include <support/allocators/secure.h>
+#include <tinyformat.h>
 
 #include <oqs/oqs.h>
 #include <openssl/evp.h>
@@ -17,6 +18,7 @@
 #include <array>
 #include <cstdio>
 #include <cstdlib>
+#include <iostream>
 #include <memory>
 #include <set>
 #include <span>
@@ -136,7 +138,7 @@ int Real26CreateWallet(bool from_seed, int (*keygen)(const char*, uint8_t*, uint
         WriteResult(envelope);
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
-        std::fprintf(stderr, "Carteira ML-DSA-65: %s\n", error.what());
+        tfm::format(std::cerr, "Carteira ML-DSA-65: %s\n", error.what());
         return EXIT_FAILURE;
     }
 }
@@ -203,7 +205,7 @@ int Real26SignTransaction(std::string_view command)
         WriteResult({UCharCast(result.data()), result.size()});
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {
-        std::fprintf(stderr, "Assinatura ML-DSA-65: %s\n", error.what());
+        tfm::format(std::cerr, "Assinatura ML-DSA-65: %s\n", error.what());
         return EXIT_FAILURE;
     }
 }
