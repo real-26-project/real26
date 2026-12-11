@@ -455,7 +455,26 @@ class NoReal26:
 
     def estimar_taxa(self, endereco, valor):
         self.validar_destino(endereco)
-        valor = Decimal(self.quantia(valor))
+        return self._estimar_taxa(Decimal(self.quantia(valor)), 1)
+
+    def validar_lote(self, pagamentos):
+        destinos = {}
+        for endereco, valor in pagamentos:
+            endereco = self.validar_destino(endereco)
+            if endereco in destinos:
+                raise ErroNo("Endereço duplicado no lote.")
+            destinos[endereco] = self.quantia(valor)
+        if len(destinos) < 2:
+            raise ErroNo("Informe pelo menos dois destinatários para o lote.")
+        return destinos
+
+    def estimar_taxa_lote(self, pagamentos):
+        self.conferir_genese()
+        destinos = self.validar_lote(pagamentos)
+        total = sum(Decimal(valor) for valor in destinos.values())
+        return destinos, self._estimar_taxa(total, len(destinos), lote=True)
+
+    def _estimar_taxa(self, valor, destinatarios, *, lote=False):
         politica = self.rpc("getmempoolinfo")
         estimativa = self.rpc("estimatesmartfee", 2).get("feerate", 0)
         taxa_por_kvb = max(politica["mempoolminfee"], estimativa)
@@ -471,14 +490,15 @@ class NoReal26:
         total = Decimal(0)
         for entradas, saldo in enumerate(valores, 1):
             total += saldo
-            # Uma saída para o destinatário e outra reservada para o troco.
-            base = 10 + 41 * entradas + 2 * 43
+            # Reserve uma saída de troco e o CompactSize das saídas.
+            saidas = destinatarios + 1
+            base = 10 + 41 * entradas + saidas * 43 + (2 if saidas >= 253 else 0)
             peso_base = 4 * base + 2
             # O RPC de envio verifica o limite antes de compactar as chaves.
             if peso_base + entradas * 5268 > 400_000:
                 raise ErroNo("O pagamento excede o peso padrão de uma transação.")
             # Com várias chaves, reserve espaço para a chave completa de cada entrada.
-            peso_entrada = 3315 if len(enderecos) == 1 else 5268
+            peso_entrada = 3315 if len(enderecos) == 1 and not lote else 5268
             peso = peso_base + 5268 + (entradas - 1) * peso_entrada
             tamanho_virtual = (peso + 3) // 4
             taxa = max(
@@ -494,8 +514,17 @@ class NoReal26:
         self.conferir_genese()
         endereco = self.validar_destino(endereco)
         valor, taxa = self.quantia(valor), self.quantia(taxa)
+        return self._enviar("sendreal26", endereco, valor, taxa, senha)
+
+    def enviar_lote(self, pagamentos, taxa, senha):
+        self.verificar_senha(senha)
+        self.conferir_genese()
+        destinos = self.validar_lote(pagamentos)
+        return self._enviar("sendreal26many", destinos, self.quantia(taxa), senha)
+
+    def _enviar(self, metodo, *args):
         try:
-            txid = self.rpc("sendreal26", endereco, valor, taxa, senha, carteira=True)
+            txid = self.rpc(metodo, *args, carteira=True)
         except subprocess.TimeoutExpired as erro:
             raise ErroNo(
                 "O estado do envio ficou incerto. Confira a Atividade antes de tentar novamente."

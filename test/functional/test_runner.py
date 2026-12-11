@@ -101,6 +101,7 @@ BASE_SCRIPTS = [
     'feature_real26_testnet.py --refs',
     'feature_real26_testnet.py --ensaio',
     'feature_real26_regtest.py',
+    'wallet_real26_desktop_lote.py',
     'feature_real26_refs.py',
     'feature_real26_asert.py',
     'feature_real26_asert_pq.py',
