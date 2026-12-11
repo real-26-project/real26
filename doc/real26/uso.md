@@ -2,9 +2,9 @@
 
 ## Abra a testnet v3
 
-1. Baixe o [instalador Windows x64 da prévia v0.3.2](https://github.com/real-26-project/real26/releases/tag/testnet-v0.3.2) e [verifique o download](../../README.md#verificação-dos-downloads-da-real-26).
+1. Baixe o [instalador Windows x64 da prévia](https://github.com/real-26-project/real26/releases) e [verifique o download](../../README.md#verificação-dos-downloads-da-real-26).
 2. Abra **REAL-26 Carteira Nativa** pelo atalho. A carteira abre na testnet v3 e tenta se conectar ao nó inicial.
-3. Aguarde a conexão e a sincronização antes de recuperar o saldo ou minerar. Se já usa a v3, feche a carteira antes de atualizar. A v0.3.2 mantém a mesma rede e os saldos da v3.
+3. Aguarde a conexão e a sincronização antes de recuperar o saldo ou minerar. Se já usa a v3, feche a carteira antes de atualizar. A atualização da carteira mantém a rede e os saldos da testnet v3.
 
 No teste compartilhado, se precisar conectar a outro nó, escolha **Adicionar nó** e informe `host:29838`. Para IPv6, use `[IPv6]:29838`. Seu endereço IP fica visível aos pares com os quais você se conecta.
 
