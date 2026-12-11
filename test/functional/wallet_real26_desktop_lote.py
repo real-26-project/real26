@@ -14,7 +14,7 @@ from test_framework.test_framework import BitcoinTestFramework, SkipTest
 from test_framework.util import append_config, assert_equal, assert_raises
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "carteira-desktop"))
-from no_real26 import ErroNo, NoReal26, SenhaIncorreta  # noqa: E402
+from no_real26 import ErroNo, NoReal26, SenhaIncorreta  # type: ignore[import-not-found]  # noqa: E402
 
 
 class PagamentosLote(BitcoinTestFramework):
