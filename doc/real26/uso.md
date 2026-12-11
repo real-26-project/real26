@@ -24,6 +24,7 @@ A interface oferece recuperação por frase. Carteiras de versões antigas criad
 
 - **Receber.** Informe a senha para gerar um novo endereço. Copie o endereço exibido e envie-o a alguém usando a mesma rede. Endereços da testnet compartilhada começam com `r26v1z`.
 - **Enviar.** Informe o endereço e o valor. A carteira estima a taxa automaticamente. Confira os dados e confirme com sua senha. A confirmação chega quando um bloco inclui a transferência.
+- **Enviar em lote (v0.3.3).** Em **Enviar → Enviar em lote**, informe um endereço e um valor por linha, separados por espaço. Confira a lista, o total e a taxa e confirme uma única transação com a senha da carteira. O lote exige pelo menos dois destinatários e rejeita endereços duplicados.
 - **Minerar.** Na área de mineração, escolha **Automático**, **CPU** ou **GPU** e inicie. A testnet compartilhada exige conexão a pelo menos um outro nó. A meta de cinco minutos vale para a média da rede. A recompensa do bloco aparece primeiro como saldo a amadurecer.
 
 Para relatar um erro, consulte [Como contribuir](../../CONTRIBUTING.md).
