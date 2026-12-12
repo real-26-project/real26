@@ -165,6 +165,11 @@ Falha ao calcular a taxa¦Could not calculate the fee¦No se pudo calcular la co
 Falha no envio¦Payment failed¦No se pudo enviar el pago
 Conferir envio¦Review payment¦Revisar pago
 Identificador da transação:\n{0}¦Transaction ID:\n{0}¦Identificador de la transacción:\n{0}
+Enviar em lote¦Send batch payment¦Enviar pagos por lotes
+Uma linha por pagamento: endereço e valor, separados por espaço.¦One payment per line: address and amount separated by a space.¦Un pago por línea: dirección e importe separados por un espacio.
+Informe pelo menos dois destinatários para o lote.¦Enter at least two batch recipients.¦Indica al menos dos destinatarios para el lote.
+Endereço duplicado no lote.¦Duplicate batch recipient.¦Destinatario duplicado en el lote.
+{0}\n\nDestinatários  {1}\nTotal  {2} REAL-26\nTaxa automática  {3} REAL-26¦{0}\n\nRecipients  {1}\nTotal  {2} REAL-26\nAutomatic fee  {3} REAL-26¦{0}\n\nDestinatarios  {1}\nTotal  {2} REAL-26\nComisión automática  {3} REAL-26
 Pagamento submetido¦Payment submitted¦Pago enviado
 A senha da carteira está incorreta. Digite-a novamente.¦The wallet password is incorrect. Enter it again.¦La contraseña de la cartera es incorrecta. Introdúcela otra vez.
 Saldo confirmado e maduro insuficiente para o valor e a taxa.¦Insufficient confirmed, mature funds for the amount and fee.¦Saldo confirmado y maduro insuficiente para el importe y la comisión.

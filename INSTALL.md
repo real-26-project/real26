@@ -6,7 +6,7 @@ Para instalar e usar a carteira na testnet, siga o [guia da REAL-26](doc/real26/
 
 ## Nó da testnet no Ubuntu 24.04 x86_64
 
-Baixe o pacote Ubuntu na [release da testnet v3](https://github.com/real-26-project/real26/releases/tag/testnet-v0.3.2) e [verifique o download](README.md#verificação-dos-downloads-da-real-26). As versões da testnet v2 usam outra cadeia. Tenha a biblioteca de execução `libsqlite3-0` instalada. Depois, extraia o pacote e entre no diretório de extração.
+Baixe o pacote Ubuntu na [release da testnet v3](https://github.com/real-26-project/real26/releases) e [verifique o download](README.md#verificação-dos-downloads-da-real-26). As versões da testnet v2 usam outra cadeia. Tenha a biblioteca de execução `libsqlite3-0` instalada. Depois, extraia o pacote e entre no diretório de extração.
 
 Use uma pasta de dados própria para o nó. O exemplo abaixo usa a lista de pares publicada no repositório. Copie o endereço atual do [arquivo de pares iniciais](carteira-desktop/pares-testnet.txt) para a variável `PAR`.
 

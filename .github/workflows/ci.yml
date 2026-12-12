@@ -566,6 +566,12 @@ jobs:
         with:
           provider: ${{ matrix.provider || (github.repository == 'bitcoin/bitcoin' && 'warp' || 'gha') }}
 
+      - name: Register ARM32 emulator
+        if: matrix.name == '32 bit ARM'
+        uses: docker/setup-qemu-action@v3
+        with:
+          platforms: arm
+
       - name: Clear unnecessary files
         if: ${{ github.repository != 'bitcoin/bitcoin' || matrix.provider == 'gha' }} # Only needed on GHA runners
         uses: ./.github/actions/clear-files
