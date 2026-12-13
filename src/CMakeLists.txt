@@ -86,7 +86,6 @@ target_link_libraries(bitcoin_consensus
     secp256k1
 )
 
-option(REAL26_EXPERIMENTAL_MLDSA65 "Compila suporte experimental a ML-DSA-65 para -real26dev" OFF)
 if(REAL26_BENCH_15M AND NOT REAL26_EXPERIMENTAL_MLDSA65)
   message(FATAL_ERROR "O teste de 15 milhões exige REAL26_EXPERIMENTAL_MLDSA65.")
 endif()

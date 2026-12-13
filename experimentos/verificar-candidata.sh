@@ -20,7 +20,7 @@ cmake --build "$compilacao" --target bitcoind bitcoin-cli real26_mldsa65_sign_te
 resultado=$(mktemp "$compilacao/real26-candidata.XXXXXXXX")
 trap 'rm -f -- "$resultado"' EXIT
 python3 "$compilacao/test/functional/test_runner.py" \
-    feature_real26_regtest.py feature_real26_refs.py feature_real26_testnet.py \
+    wallet_real26_desktop_lote.py feature_real26_regtest.py feature_real26_refs.py feature_real26_testnet.py \
     feature_real26_asert.py feature_real26_asert_pq.py \
     --jobs=4 --usecli --resultsfile="$resultado"
 
@@ -30,6 +30,7 @@ import sys
 from pathlib import Path
 
 esperados = {
+    "wallet_real26_desktop_lote.py",
     "feature_real26_regtest.py",
     "feature_real26_refs.py",
     "feature_real26_asert.py",
