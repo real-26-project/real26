@@ -40,7 +40,7 @@ jobs:
           cmake --build "$RUNNER_TEMP/oqs-build" --parallel 4
           cmake --install "$RUNNER_TEMP/oqs-build"
 
-      - name: Compilar a REAL-26 e executar as nove suítes
+      - name: Compilar a REAL-26 e executar as suítes da candidata
         run: |
           export PATH="/usr/bin:$PATH"
           python3 -c "import cryptography, mnemonic"
