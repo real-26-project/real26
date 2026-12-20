@@ -38,6 +38,12 @@ class EnderecosEsgotados(ErroNo):
     pass
 
 
+class ErroLinhaLote(ErroNo):
+    def __init__(self, linha, erro):
+        super().__init__(str(erro))
+        self.linha = linha
+
+
 class SenhaIncorreta(ErroNo):
     pass
 
@@ -459,11 +465,14 @@ class NoReal26:
 
     def validar_lote(self, pagamentos):
         destinos = {}
-        for endereco, valor in pagamentos:
-            endereco = self.validar_destino(endereco)
-            if endereco in destinos:
-                raise ErroNo("Endereço duplicado no lote.")
-            destinos[endereco] = self.quantia(valor)
+        for linha, (endereco, valor) in enumerate(pagamentos, 1):
+            try:
+                endereco = self.validar_destino(endereco)
+                if endereco in destinos:
+                    raise ErroNo("Endereço duplicado no lote.")
+                destinos[endereco] = self.quantia(valor)
+            except ErroNo as erro:
+                raise ErroLinhaLote(linha, erro) from erro
         if len(destinos) < 2:
             raise ErroNo("Informe pelo menos dois destinatários para o lote.")
         return destinos

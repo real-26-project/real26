@@ -4,6 +4,7 @@
 from argparse import ArgumentParser
 from concurrent.futures import ThreadPoolExecutor
 import ctypes as c
+from datetime import datetime
 from decimal import Decimal
 from os import process_cpu_count
 from pathlib import Path
@@ -182,7 +183,7 @@ class Carteira(FluxosCarteira):
             highlightcolor=DOURADO,
         )
 
-    def aviso(self, titulo, mensagem, *, pai=None, cor=DOURADO, confirmar=None, frase=None):
+    def aviso(self, titulo, mensagem, *, pai=None, cor=DOURADO, confirmar=None, frase=None, detalhes=None, copiar_id=None):
         pai = self.janela if pai is None else pai
         anterior = pai.grab_current()
         foco = pai.focus_get()
@@ -202,6 +203,18 @@ class Carteira(FluxosCarteira):
         tk.Frame(janela, bg=cor, height=3).pack(fill="x")
         self.texto(janela, titulo, cor=cor, tamanho=19, peso="bold").pack(anchor="w", padx=24, pady=(18, 8))
         self.texto(janela, mensagem, justify="left", wraplength=420).pack(anchor="w", padx=24)
+        if detalhes is not None:
+            quadro = tk.Frame(janela, bg=FUNDO)
+            quadro.pack(fill="x", padx=24, pady=(12, 0))
+            rolagem = ttk.Scrollbar(quadro, orient="vertical")
+            rolagem.pack(side="right", fill="y")
+            lista = tk.Text(quadro, bg=FUNDO, fg=TEXTO, relief="flat", width=58,
+                            height=min(10, max(2, len(detalhes))), wrap="word", padx=8, pady=6,
+                            font=(FONTE, 10), yscrollcommand=rolagem.set)
+            lista.insert("1.0", "\n".join(detalhes))
+            lista.configure(state="disabled")
+            lista.pack(fill="x", expand=True)
+            rolagem.configure(command=lista.yview)
         if frase is not None:
             grade = tk.Frame(janela, bg=PAINEL)
             grade.pack(anchor="w", padx=24, pady=(12, 0))
@@ -258,6 +271,14 @@ class Carteira(FluxosCarteira):
 
             copiar = self.botao(acoes, self.t("Copiar 24 palavras"), copiar_frase)
             copiar.pack(side="left", padx=(0, 12))
+
+        elif copiar_id is not None:
+            def copiar_identificador():
+                self.copiar(copiar_id)
+                copiar.config(text=self.t("Identificador copiado."))
+
+            copiar = self.botao(acoes, self.t("Copiar ID"), copiar_identificador)
+            copiar.pack(side="left")
 
         def confirmar_entrada(_):
             if copiar is not None and janela.focus_get() is copiar:
@@ -341,14 +362,42 @@ class Carteira(FluxosCarteira):
         area.pack(side="left", fill="both", expand=True, padx=34, pady=28)
         topo = tk.Frame(area, bg=FUNDO)
         topo.pack(fill="x")
-        self.texto(topo, self.t("Visão geral"), fundo=FUNDO, tamanho=28, peso="bold").pack(side="left")
+        self.titulo_pagina = self.texto(topo, self.t("Visão geral"), fundo=FUNDO, tamanho=27, peso="bold")
+        self.titulo_pagina.pack(side="left")
         self.estado_no = self.texto(
             topo, self.t("Conectando ao nó"), fundo=MARINHO, cor=VERDE, tamanho=10, peso="bold", padx=10, pady=5
         )
         self.estado_no.pack(side="right", pady=8)
 
-        saldo = tk.Frame(area, bg=PAINEL, highlightbackground=BORDA, highlightthickness=1)
-        saldo.pack(fill="x", pady=(21, 14))
+        navegacao = tk.Frame(area, bg=FUNDO)
+        navegacao.pack(fill="x", pady=(12, 16))
+        paginas = tk.Frame(area, bg=FUNDO)
+        paginas.pack(fill="both", expand=True)
+        paginas.rowconfigure(0, weight=1)
+        paginas.columnconfigure(0, weight=1)
+        visao = tk.Frame(paginas, bg=FUNDO)
+        pagina_mineracao = tk.Frame(paginas, bg=FUNDO)
+        abas = {}
+
+        def abrir_pagina(pagina):
+            titulo, selecionada = abas[pagina]
+            pagina.tkraise()
+            self.titulo_pagina.configure(text=self.t(titulo))
+            for _, botao in abas.values():
+                ativo = botao is selecionada
+                fundo = MARINHO if ativo else FUNDO
+                cor = DOURADO if ativo else SUAVE
+                botao.configure(bg=fundo, fg=cor)
+
+        for pagina, titulo in ((visao, "Visão geral"), (pagina_mineracao, "Mineração")):
+            pagina.grid(row=0, column=0, sticky="nsew")
+            botao = self.botao(navegacao, self.t(titulo), lambda p=pagina: abrir_pagina(p))
+            botao.pack(side="left", padx=(0, 8))
+            abas[pagina] = (titulo, botao)
+        abrir_pagina(visao)
+
+        saldo = tk.Frame(visao, bg=PAINEL)
+        saldo.pack(fill="x", pady=(0, 14))
         faixa_rede = tk.Frame(saldo, bg=MARINHO)
         faixa_rede.pack(fill="x")
         rede_ativa = "Teste compartilhado · ASERT" if self.compartilhado else "Teste isolado · Ativo"
@@ -371,12 +420,18 @@ class Carteira(FluxosCarteira):
         self.saldo.pack(anchor="w", padx=22, pady=(3, 7))
         baixo = tk.Frame(saldo, bg=PAINEL)
         baixo.pack(fill="x", padx=22, pady=(0, 16))
-        self.pendente = self.texto(baixo, self.t("Aguardando confirmação") + "  —", cor=SUAVE, tamanho=10)
-        self.pendente.pack(side="left")
-        self.imaturo = self.texto(baixo, self.t("Recompensas a amadurecer") + "  —", cor=SUAVE, tamanho=10)
-        self.imaturo.pack(side="right")
+        valores = []
+        for coluna, rotulo in enumerate(("Aguardando confirmação", "Recompensas a amadurecer")):
+            baixo.columnconfigure(coluna, weight=1, uniform="saldos")
+            cartao = tk.Frame(baixo, bg=FUNDO)
+            cartao.grid(row=0, column=coluna, sticky="ew", padx=(0, 6) if coluna == 0 else (6, 0))
+            self.texto(cartao, self.t(rotulo), cor=SUAVE, tamanho=10).pack(anchor="w", padx=12, pady=(6, 0))
+            valor = self.texto(cartao, "—", tamanho=15, peso="bold")
+            valor.pack(anchor="w", padx=12, pady=(0, 6))
+            valores.append(valor)
+        self.pendente, self.imaturo = valores
 
-        mineracao = tk.Frame(area, bg=PAINEL, highlightbackground=BORDA, highlightthickness=1)
+        mineracao = tk.Frame(pagina_mineracao, bg=PAINEL)
         mineracao.pack(fill="x", pady=(0, 14))
         linha_mineracao = tk.Frame(mineracao, bg=PAINEL)
         linha_mineracao.pack(fill="x")
@@ -407,7 +462,7 @@ class Carteira(FluxosCarteira):
         self.threads_cpu.set("1")
         self.threads_cpu.pack(side="left", padx=(7, 0))
 
-        quadro = tk.Frame(area, bg=PAINEL, highlightbackground=BORDA, highlightthickness=1)
+        quadro = tk.Frame(visao, bg=PAINEL)
         quadro.pack(fill="both", expand=True)
         cab = tk.Frame(quadro, bg=PAINEL)
         cab.pack(fill="x", padx=18, pady=13)
@@ -469,18 +524,26 @@ class Carteira(FluxosCarteira):
         for coluna, titulo, largura in (
             ("tipo", self.t("Operação"), 112),
             ("valor", self.t("Valor (REAL-26)"), 142),
-            ("confirmacoes", self.t("Confirmações"), 100),
+            ("confirmacoes", self.t("Estado"), 150),
             ("tx", self.t("Identificador"), 205),
         ):
             self.tabela.heading(coluna, text=titulo, anchor="w")
             self.tabela.column(coluna, width=largura, minwidth=80)
         self.tabela.pack(side="left", fill="both", expand=True)
-        self.tabela.bind("<Double-1>", self.copiar_transacao)
+        self.atividades_por_linha = {}
+        self.tabela.bind("<Double-1>", self.detalhar_transacao)
+        self.tabela.bind("<Return>", self.detalhar_transacao)
         rodape = tk.Frame(quadro, bg=PAINEL)
         rodape.pack(before=lista, side="bottom", fill="x", padx=18, pady=10)
         self.estado = self.texto(rodape, self.t("Conectando ao nó"), cor=SUAVE, tamanho=10)
         self.botao_anteriores = self.botao(rodape, self.t("Carregar anteriores"), self.carregar_anteriores)
         self.botao_anteriores.pack(side="right")
+        detalhes = self.botao(rodape, self.t("Detalhes"), self.detalhar_transacao)
+        detalhes.pack(side="right", padx=(0, 8))
+        detalhes.config(state="disabled")
+        self.tabela.bind("<<TreeviewSelect>>", lambda _: detalhes.config(
+            state="normal" if self.tabela.selection() else "disabled"
+        ))
         self.estado.pack(side="left", anchor="w")
         self.habilitar()
 
@@ -668,14 +731,14 @@ class Carteira(FluxosCarteira):
             estado = self.t("bloqueada") if dados["bloqueada"] else self.t("desbloqueada")
             self.seguranca.config(text=f"{dados['nome']}  ·  {estado}")
             self.pendente.config(
-                text=self.t("Aguardando confirmação") + "  " + self.moedas(saldos["untrusted_pending"])
+                text=self.moedas(saldos["untrusted_pending"]) + " REAL-26"
             )
-            self.imaturo.config(text=self.t("Recompensas a amadurecer") + "  " + self.moedas(saldos["immature"]))
+            self.imaturo.config(text=self.moedas(saldos["immature"]) + " REAL-26")
         else:
             status_carteira = "Saldo em verificação" if verificando else "Nenhuma carteira aberta"
             self.seguranca.config(text=self.t(status_carteira))
-            self.pendente.config(text=self.t("Aguardando confirmação") + "  —")
-            self.imaturo.config(text=self.t("Recompensas a amadurecer") + "  —")
+            self.pendente.config(text="—")
+            self.imaturo.config(text="—")
         # O RPC retorna o recorte do histórico em ordem crescente.
         transacoes = dados.get("transacoes", [])
         ultima = transacoes[-1]["txid"] if transacoes else None
@@ -684,6 +747,7 @@ class Carteira(FluxosCarteira):
         self.ultima_atividade = ultima
         if itens:
             self.tabela.delete(*itens)
+        self.atividades_por_linha.clear()
         nomes = {
             "send": self.t("Enviado"),
             "receive": self.t("Recebido"),
@@ -693,24 +757,34 @@ class Carteira(FluxosCarteira):
         }
         for indice, tx in enumerate(reversed(transacoes)):
             txid = tx["txid"]
+            confirmacoes = tx["confirmations"]
+            if tx["category"] == "immature":
+                status = self.t("A amadurecer")
+            elif tx["category"] == "orphan" or confirmacoes < 0:
+                status = self.t("Sem confirmação")
+            elif confirmacoes == 0:
+                status = self.t("Pendente")
+            else:
+                status = self.t("Confirmada · {0}", confirmacoes)
             iid = self.tabela.insert(
                 "",
                 "end",
                 values=(
                     nomes.get(tx["category"], tx["category"]),
                     self.moedas(tx["amount"]),
-                    tx["confirmations"],
+                    status,
                     txid[:21] + "…",
                 ),
             )
-            tags = (txid, "linha_alternada") if indice % 2 else (txid,)
-            self.tabela.item(iid, tags=tags)
+            self.atividades_por_linha[iid] = tx
+            if indice % 2:
+                self.tabela.item(iid, tags=("linha_alternada",))
         self.tabela.yview_moveto(linha_visivel / max(1, len(transacoes)))
         self.estado.config(
             text=(
                 self.t("Abra uma carteira, crie outra ou recupere com 24 palavras.")
                 if saldos is None
-                else self.t("{0} atividades  ·  Clique duplo para copiar o ID.", len(transacoes))
+                else self.t("{0} atividades", len(transacoes))
                 if transacoes
                 else self.t("Nenhuma transação nesta carteira.")
             )
@@ -725,10 +799,28 @@ class Carteira(FluxosCarteira):
         self.janela.clipboard_clear()
         self.janela.clipboard_append(valor)
 
-    def copiar_transacao(self, _):
-        if selecionadas := self.tabela.selection():
-            self.copiar(self.tabela.item(selecionadas[0], "tags")[0])
-            self.estado.config(text=self.t("Identificador copiado."))
+    def detalhar_transacao(self, evento=None):
+        selecionadas = self.tabela.selection()
+        if evento is not None and evento.type == tk.EventType.ButtonPress:
+            linha = self.tabela.identify_row(evento.y)
+        else:
+            linha = selecionadas[0] if selecionadas else None
+        if not (tx := self.atividades_por_linha.get(linha)):
+            return
+        tipo, valor, estado, _ = self.tabela.item(linha, "values")
+        data = datetime.fromtimestamp(tx["time"]).strftime("%Y-%m-%d %H:%M") if "time" in tx else "—"
+        detalhes = [
+            f'{self.t("Operação")}  {tipo}',
+            f'{self.t("Valor")}  {valor} REAL-26',
+            f'{self.t("Data e hora local")}  {data}',
+            f'{self.t("Estado")}  {estado}',
+            f'{self.t("Confirmações")}  {max(0, tx["confirmations"])}',
+        ]
+        if "fee" in tx:
+            taxa = self.moedas(abs(Decimal(str(tx["fee"]))))
+            detalhes.insert(2, f'{self.t("Taxa")}  {taxa} REAL-26')
+        txid = tx["txid"]
+        self.aviso(self.t("Detalhes da transação"), "\n".join(detalhes), detalhes=[txid], copiar_id=txid)
 
 
 if __name__ == "__main__":

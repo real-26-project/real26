@@ -28,6 +28,14 @@ mkdir -p "$DADOS"
 
 O pacote também inclui `real26-testnet.service` para implantação como serviço. Para aceitar conexões de outros nós, use a porta **P2P TCP 29838**. Mantenha a porta **RPC 29837** restrita ao loopback e autenticada pelo cookie.
 
+## Operar um nó público da testnet
+
+Um nó público pode sincronizar e retransmitir blocos e transações com a carteira desativada. Use um servidor que aceite conexões externas na porta **P2P TCP 29838**. No comando da seção anterior, use `-listen=1` e mantenha `-disablewallet=1`. Libere a porta P2P no firewall do servidor e do provedor. Mantenha a porta RPC **29837** acessível apenas localmente.
+
+Depois que o nó sincronizar, confira a altura e o hash do último bloco com `getblockchaininfo`. A partir de outra conexão de internet, abra **Adicionar nó** na carteira, informe `host:29838` ou `[IPv6]:29838` e confirme que a conexão P2P foi estabelecida. Envie ao projeto apenas o endereço público e a família de rede testada (IPv4 ou IPv6). O teste dispensa credenciais do servidor e palavras de recuperação.
+
+A lista de pares iniciais deve incluir apenas endereços estáveis, com conexão P2P e sincronização verificadas externamente. Prefira operadores e provedores independentes. A validação final usa uma instalação limpa e simula a indisponibilidade dos pares iniciais no próprio cliente, mantendo os servidores públicos em funcionamento.
+
 [Integração para depósitos e saques na testnet](doc/real26/integracao.md).
 
 ## Compile e teste

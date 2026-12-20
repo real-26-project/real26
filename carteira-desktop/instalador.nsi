@@ -46,7 +46,11 @@ FunctionEnd
 Section "Carteira REAL-26"
     SetShellVarContext current
     SetOutPath "$INSTDIR"
-    File /r "${PACOTE}/*.*"
+    !ifdef NSIS_WIN32_MAKENSIS
+        File /r "${PACOTE}\*.*"
+    !else
+        File /r "${PACOTE}/*.*"
+    !endif
     WriteUninstaller "$INSTDIR\Desinstalar.exe"
     CreateDirectory "$SMPROGRAMS\REAL-26 Nativa"
     CreateShortCut "$DESKTOP\REAL-26 Carteira Nativa.lnk" "$INSTDIR\runtime\pythonw.exe" '-E -s -B "$INSTDIR\carteira-desktop\carteira.py" --testnet' "$INSTDIR\carteira-desktop\real26.ico"

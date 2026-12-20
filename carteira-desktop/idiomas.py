@@ -134,7 +134,7 @@ Minerado¦Mined¦Minado
 Recompensa¦Reward¦Recompensa
 Bloco órfão¦Orphan block¦Bloque huérfano
 Abra uma carteira, crie outra ou recupere com 24 palavras.¦Open a wallet, create one, or recover with 24 words.¦Abre una cartera, crea otra o recupérala con 24 palabras.
-{0} atividades  ·  Clique duplo para copiar o ID.¦{0} entries  ·  Double-click to copy the ID.¦{0} registros  ·  Haz doble clic para copiar el identificador.
+{0} atividades¦{0} entries¦{0} registros
 Nenhuma transação nesta carteira.¦No transactions in this wallet.¦Esta cartera no tiene transacciones.
 Identificador copiado.¦Transaction ID copied.¦Identificador copiado.
 Nome da nova carteira¦New wallet name¦Nombre de la nueva cartera
@@ -170,6 +170,27 @@ Uma linha por pagamento: endereço e valor, separados por espaço.¦One payment 
 Informe pelo menos dois destinatários para o lote.¦Enter at least two batch recipients.¦Indica al menos dos destinatarios para el lote.
 Endereço duplicado no lote.¦Duplicate batch recipient.¦Destinatario duplicado en el lote.
 {0}\n\nDestinatários  {1}\nTotal  {2} REAL-26\nTaxa automática  {3} REAL-26¦{0}\n\nRecipients  {1}\nTotal  {2} REAL-26\nAutomatic fee  {3} REAL-26¦{0}\n\nDestinatarios  {1}\nTotal  {2} REAL-26\nComisión automática  {3} REAL-26
+Envio individual¦Single payment¦Envío individual
+Estado¦Status¦Estado
+A amadurecer¦Immature¦Por madurar
+Sem confirmação¦Unconfirmed¦Sin confirmación
+Pendente¦Pending¦Pendiente
+Confirmada · {0}¦Confirmed · {0}¦Confirmada · {0}
+Adicionar pagamento¦Add payment¦Añadir pago
+Salvar alteração¦Save change¦Guardar cambio
+Limpar edição¦Clear editor¦Limpiar edición
+Remover linha¦Remove row¦Eliminar fila
+Colar lista¦Paste list¦Pegar lista
+Nenhum pagamento foi encontrado na área de transferência.¦No payments were found on the clipboard.¦No se encontraron pagos en el portapapeles.
+Linha {0}: {1}¦Row {0}: {1}¦Fila {0}: {1}
+Salve ou limpe a linha em edição antes de continuar.¦Save or clear the current row before continuing.¦Guarda o limpia la fila actual antes de continuar.
+{0} destinatários · Total {1} REAL-26¦{0} recipients · Total {1} REAL-26¦{0} destinatarios · Total {1} REAL-26
+Informe a senha para autorizar este pagamento.¦Enter your password to authorize this payment.¦Introduce tu contraseña para autorizar este pago.
+Detalhes¦Details¦Detalles
+Copiar ID¦Copy ID¦Copiar ID
+Data e hora local¦Local date and time¦Fecha y hora local
+Taxa¦Fee¦Comisión
+Detalhes da transação¦Transaction details¦Detalles de la transacción
 Pagamento submetido¦Payment submitted¦Pago enviado
 A senha da carteira está incorreta. Digite-a novamente.¦The wallet password is incorrect. Enter it again.¦La contraseña de la cartera es incorrecta. Introdúcela otra vez.
 Saldo confirmado e maduro insuficiente para o valor e a taxa.¦Insufficient confirmed, mature funds for the amount and fee.¦Saldo confirmado y maduro insuficiente para el importe y la comisión.

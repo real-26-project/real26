@@ -1,0 +1,85 @@
+name: Instalação REAL-26 no Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: ['carteira/fluxo-lotes']
+    paths:
+      - '.github/workflows/real26-windows.yml'
+      - 'ci/real26-windows.json'
+
+permissions:
+  contents: read
+
+jobs:
+  pacote:
+    name: Obter instalador da prévia privada
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # A API de arquivos em rascunho exige permissão de publicação.
+    # Este job não baixa o código do repositório nem executa o instalador.
+    permissions:
+      contents: write
+    steps:
+      - name: Baixar e conferir o arquivo do rascunho
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/contents/ci/real26-windows.json?ref=$GITHUB_SHA" --jq .content | base64 -d > pacote.json
+          id=$(jq -er '.asset | numbers' pacote.json)
+          sha=$(jq -er '.sha256 | select(test("^[a-f0-9]{64}$"))' pacote.json)
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$id" -H 'Accept: application/octet-stream' > real26-setup.exe
+          echo "$sha  real26-setup.exe" | sha256sum --check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: instalador-windows
+          path: real26-setup.exe
+          retention-days: 1
+          if-no-files-found: error
+
+  instalacao:
+    needs: pacote
+    name: Instalação e recuperação em perfil limpo
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: instalador-windows
+          path: ${{ runner.temp }}
+      - name: Verificar SHA-256 no Windows
+        shell: pwsh
+        run: |
+          $pacote = Get-Content ci/real26-windows.json -Raw | ConvertFrom-Json
+          $arquivo = Join-Path $env:RUNNER_TEMP 'real26-setup.exe'
+          if ((Get-FileHash $arquivo).Hash -ne $pacote.sha256) {
+            throw 'O instalador não corresponde ao manifesto.'
+          }
+      - name: Instalar, conferir atalhos e testar a recuperação
+        shell: pwsh
+        run: |
+          $pasta = Join-Path $env:LOCALAPPDATA 'Programs\REAL-26-Nativa'
+          $atalho = Join-Path ([Environment]::GetFolderPath('Desktop')) 'REAL-26 Carteira Nativa.lnk'
+          $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'REAL-26 Nativa\REAL-26 Carteira Nativa.lnk'
+          if ((Test-Path $pasta) -or (Test-Path $atalho) -or (Test-Path $menu)) {
+            throw 'O perfil já contém uma instalação.'
+          }
+          $instalacao = Start-Process "$env:RUNNER_TEMP\real26-setup.exe" -ArgumentList '/S' -Wait -PassThru
+          if ($instalacao.ExitCode -ne 0) { throw 'Falha na instalação.' }
+          $shell = New-Object -ComObject WScript.Shell
+          foreach ($item in $atalho, $menu) {
+            if (!(Test-Path $item)) { throw 'Atalho ausente.' }
+            $link = $shell.CreateShortcut($item)
+            if ($link.TargetPath -ne "$pasta\runtime\pythonw.exe" -or !(Test-Path $link.TargetPath) -or
+                $link.Arguments -notlike "*$pasta\carteira-desktop\carteira.py*--testnet") {
+              throw 'Atalho incorreto.'
+            }
+          }
+          $app = "$pasta\carteira-desktop"
+          Copy-Item carteira-desktop/testar_windows.py "$app\testar_windows.py"
+          & "$pasta\runtime\python.exe" -E -s -B -X utf8 "$app\testar_windows.py" --binarios "$pasta\no-windows"
+          if ($LASTEXITCODE) { throw 'Falha no ensaio da carteira.' }
