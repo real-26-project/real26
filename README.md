@@ -6,7 +6,7 @@ A REAL-26 é um projeto brasileiro de moeda digital de código aberto. A **testn
 
 ## Teste no Windows
 
-1. Baixe o instalador **Windows x64** na [release oficial da REAL-26](https://github.com/real-26-project/real26/releases/tag/testnet-v0.3.2) e [verifique o download](#verificação-dos-downloads-da-real-26).
+1. Baixe o instalador **Windows x64** na [release oficial da REAL-26](https://github.com/real-26-project/real26/releases) e [verifique o download](#verificação-dos-downloads-da-real-26).
 2. Abra **REAL-26 Carteira Nativa**. O atalho abre na testnet v3 e a carteira tenta se conectar automaticamente ao nó inicial da REAL-26.
 3. Crie uma carteira de teste ou escolha **Recuperar com 24 palavras**. Use **Receber** para copiar seu endereço, **Enviar** para fazer um pagamento de teste ou inicie a mineração na carteira.
 
@@ -23,7 +23,9 @@ A testnet v3 começa em uma cadeia nova e usa endereços que começam com `r26v1
 
 ## Verificação dos downloads da REAL-26
 
-Na [release oficial](https://github.com/real-26-project/real26/releases/tag/testnet-v0.3.2), baixe `SHA256SUMS` e `SHA256SUMS.asc`. Obtenha a [chave pública da REAL-26](REAL-26-RELEASE-KEY.asc) e confirme que a impressão digital é `8BFA 04DE BE28 8B2B EBBD 3192 AA1B 07B0 3319 8941`.
+Na [release oficial](https://github.com/real-26-project/real26/releases), baixe `SHA256SUMS` e `SHA256SUMS.asc`. Obtenha a [chave pública da REAL-26](REAL-26-RELEASE-KEY.asc) e confirme que a impressão digital é `664C 4DC1 643E 5D81 1047 8725 40E7 32CF 8DE9 E30D`.
+
+A chave mudou na v0.3.3. Para verificar a v0.3.2 e versões anteriores assinadas com a chave anterior, use a [chave histórica](doc/real26/REAL-26-RELEASE-KEY-v0.3.2.asc), com impressão digital `8BFA 04DE BE28 8B2B EBBD 3192 AA1B 07B0 3319 8941`.
 
 ```sh
 gpg --show-keys --fingerprint REAL-26-RELEASE-KEY.asc

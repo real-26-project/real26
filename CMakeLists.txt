@@ -640,6 +640,8 @@ if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.29)
   set(CMAKE_SKIP_TEST_ALL_DEPENDENCY FALSE)
 endif()
 
+option(REAL26_EXPERIMENTAL_MLDSA65 "Compila suporte experimental a ML-DSA-65 para -real26dev" OFF)
+
 add_subdirectory(test)
 add_subdirectory(doc)
 

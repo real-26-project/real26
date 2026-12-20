@@ -13,6 +13,9 @@ import os
 import re
 
 
+REAL26_WALLET_RPCS = {"initreal26seed", "sendreal26", "sendreal26many", "verifyreal26passphrase"}
+
+
 def parse_string(s):
     assert_equal(s[0], '"')
     assert_equal(s[-1], '"')
@@ -66,9 +69,19 @@ class HelpRpcTest(BitcoinTestFramework):
         if self.is_wallet_compiled():
             self.wallet_help()
 
+    def client_conversion_table(self, filename):
+        json_params, string_params = process_mapping(filename)
+        if self.config["components"].getboolean("REAL26_EXPERIMENTAL_MLDSA65", fallback=False):
+            return json_params, string_params
+        # A CLI without ML-DSA can still connect to a remote node with the wallet enabled.
+        return (
+            [entry for entry in json_params if entry[0] not in REAL26_WALLET_RPCS],
+            [entry for entry in string_params if entry[0] not in REAL26_WALLET_RPCS],
+        )
+
     def test_client_conversion_table(self):
         file_conversion_table = os.path.join(self.config["environment"]["SRCDIR"], 'src', 'rpc', 'client.cpp')
-        mapping_client, _ = process_mapping(file_conversion_table)
+        mapping_client, _ = self.client_conversion_table(file_conversion_table)
         # Ignore echojson in client table
         mapping_client = [m for m in mapping_client if m[0] != 'echojson']
 
@@ -99,7 +112,7 @@ class HelpRpcTest(BitcoinTestFramework):
 
     def test_client_string_conversion_table(self):
         file_conversion_table = os.path.join(self.config["environment"]["SRCDIR"], 'src', 'rpc', 'client.cpp')
-        _, string_params_client = process_mapping(file_conversion_table)
+        _, string_params_client = self.client_conversion_table(file_conversion_table)
         mapping_server = self.nodes[0].help("dump_all_command_conversions")
         server_tuples = {tuple(m[:3]) for m in mapping_server}
 
