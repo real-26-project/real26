@@ -11,6 +11,7 @@ on:
   pull_request:
     paths:
       - '.github/workflows/real26-signpath.yml'
+      - 'carteira-desktop/**'
 
 permissions:
   contents: read
@@ -57,7 +58,7 @@ jobs:
   empacotar:
     needs: compilar
     runs-on: windows-2025
-    timeout-minutes: 35
+    timeout-minutes: 65
     outputs:
       pacote: ${{ steps.envio.outputs.artifact-id }}
       versao: ${{ steps.metadados.outputs.versao }}
