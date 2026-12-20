@@ -1,6 +1,14 @@
 ; Distribuído sob a licença MIT. Consulte COPYING.
 Unicode true
 Name "REAL-26"
+!define VERSAO "0.3.4"
+VIProductVersion "${VERSAO}.0"
+VIAddVersionKey "ProductName" "REAL-26"
+VIAddVersionKey "CompanyName" "REAL-26"
+VIAddVersionKey "FileDescription" "REAL-26 | Carteira Windows x64 (testnet)"
+VIAddVersionKey "LegalCopyright" "Colaboradores da REAL-26 | MIT"
+VIAddVersionKey "ProductVersion" "${VERSAO}.0"
+VIAddVersionKey "FileVersion" "${VERSAO}.0"
 OutFile "${SAIDA}"
 InstallDir "$LOCALAPPDATA\Programs\REAL-26-Nativa"
 RequestExecutionLevel user
@@ -58,7 +66,7 @@ Section "Carteira REAL-26"
     CreateShortCut "$SMPROGRAMS\REAL-26 Nativa\Instruções.lnk" "$INSTDIR\README.pt-BR.md"
     CreateShortCut "$SMPROGRAMS\REAL-26 Nativa\Desinstalar.lnk" "$INSTDIR\Desinstalar.exe"
     WriteRegStr HKCU "${REGISTRO}" "DisplayName" "REAL-26 | Carteira nativa de ensaio"
-    WriteRegStr HKCU "${REGISTRO}" "DisplayVersion" "0.3.3-testnet"
+    WriteRegStr HKCU "${REGISTRO}" "DisplayVersion" "${VERSAO}-testnet"
     WriteRegStr HKCU "${REGISTRO}" "Publisher" "REAL-26"
     WriteRegStr HKCU "${REGISTRO}" "InstallLocation" "$INSTDIR"
     WriteRegStr HKCU "${REGISTRO}" "UninstallString" '"$INSTDIR\Desinstalar.exe"'

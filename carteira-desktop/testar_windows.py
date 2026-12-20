@@ -51,7 +51,9 @@ def testar(binarios, pasta, porta):
         no.backup(str(backup))
         no.sair()
         frase = gerar_frase()
+        inicio = monotonic()
         destino_principal = no.criar(senha_destino, "destino", entropia=decodificar(frase))
+        print(f"Inicialização da carteira determinística em {monotonic() - inicio:.1f} s.", flush=True)
         emitidos = [no.novo_endereco(senha_destino) for _ in range(16)]
         destino = emitidos[-1]
         assert len(set([destino_principal, *emitidos])) == 17 and no.estado()["bloqueada"]

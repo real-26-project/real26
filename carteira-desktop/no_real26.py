@@ -28,6 +28,8 @@ PORTA_RPC_COMPARTILHADA = 29837
 CARTEIRA = "real26-desktop"
 CASA_DECIMAL = Decimal("0.00000001")
 MINIMO_SENHA_NOVA = 12
+# A inicialização gera a reserva inteira de endereços antes de gravar a carteira.
+TEMPO_INICIALIZACAO_SEMENTE = 600
 
 
 class ErroNo(RuntimeError):
@@ -279,7 +281,7 @@ class NoReal26:
                 if entropia is None:
                     raise FraseNecessaria("Informe as 24 palavras para concluir a inicialização.")
                 self.verificar_rede_recuperacao()
-                self.rpc("initreal26seed", entropia.hex(), senha, True, carteira=True, timeout=120)
+                self.rpc("initreal26seed", entropia.hex(), senha, True, carteira=True, timeout=TEMPO_INICIALIZACAO_SEMENTE)
                 etapa = "busca"
             if etapa == "busca":
                 self.retomar_recuperacao(senha)
@@ -390,7 +392,10 @@ class NoReal26:
         self.carteira_propria = True
         try:
             if entropia is not None:
-                endereco = self.rpc("initreal26seed", entropia.hex(), senha, recuperar, carteira=True, timeout=120)
+                endereco = self.rpc(
+                    "initreal26seed", entropia.hex(), senha, recuperar, carteira=True,
+                    timeout=TEMPO_INICIALIZACAO_SEMENTE,
+                )
                 if recuperar:
                     self.retomar_recuperacao(senha)
                 return endereco
