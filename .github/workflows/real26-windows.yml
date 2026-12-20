@@ -1,0 +1,58 @@
+name: Instalação REAL-26 no Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches-ignore: [main]
+    paths:
+      - '.github/workflows/real26-windows.yml'
+      - 'ci/real26-windows.json'
+
+permissions:
+  contents: read
+
+jobs:
+  instalacao:
+    name: Instalação e recuperação em perfil limpo
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Conferir instalador da candidata
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $pacote = Get-Content ci/real26-windows.json -Raw | ConvertFrom-Json
+          $id = [long]$pacote.asset
+          $arquivo = Join-Path $env:RUNNER_TEMP 'real26-setup.exe'
+          gh api "repos/$env:GITHUB_REPOSITORY/releases/assets/$id" -H 'Accept: application/octet-stream' > $arquivo
+          if ($LASTEXITCODE -or (Get-FileHash $arquivo).Hash -ne $pacote.sha256) {
+            throw 'Não foi possível validar o instalador da candidata.'
+          }
+      - name: Instalar, conferir atalhos e testar a recuperação
+        shell: pwsh
+        run: |
+          $pasta = Join-Path $env:LOCALAPPDATA 'Programs\REAL-26-Nativa'
+          $atalho = Join-Path ([Environment]::GetFolderPath('Desktop')) 'REAL-26 Carteira Nativa.lnk'
+          $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'REAL-26 Nativa\REAL-26 Carteira Nativa.lnk'
+          if ((Test-Path $pasta) -or (Test-Path $atalho) -or (Test-Path $menu)) {
+            throw 'O perfil já contém uma instalação.'
+          }
+          $instalacao = Start-Process "$env:RUNNER_TEMP\real26-setup.exe" -ArgumentList '/S' -Wait -PassThru
+          if ($instalacao.ExitCode -ne 0) { throw 'Falha na instalação.' }
+          $shell = New-Object -ComObject WScript.Shell
+          foreach ($item in $atalho, $menu) {
+            if (!(Test-Path $item)) { throw 'Atalho ausente.' }
+            $link = $shell.CreateShortcut($item)
+            if ($link.TargetPath -ne "$pasta\runtime\pythonw.exe" -or !(Test-Path $link.TargetPath) -or
+                $link.Arguments -notlike "*$pasta\carteira-desktop\carteira.py*--testnet") {
+              throw 'Atalho incorreto.'
+            }
+          }
+          $app = "$pasta\carteira-desktop"
+          Copy-Item carteira-desktop/testar_windows.py "$app\testar_windows.py"
+          & "$pasta\runtime\python.exe" -E -s -B -X utf8 "$app\testar_windows.py" --binarios "$pasta\no-windows"
+          if ($LASTEXITCODE) { throw 'Falha no ensaio da carteira.' }
