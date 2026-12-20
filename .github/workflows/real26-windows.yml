@@ -3,7 +3,7 @@ name: Instalação REAL-26 no Windows
 on:
   workflow_dispatch:
   push:
-    branches-ignore: [main]
+    branches: ['carteira/fluxo-lotes']
     paths:
       - '.github/workflows/real26-windows.yml'
       - 'ci/real26-windows.json'
@@ -12,7 +12,34 @@ permissions:
   contents: read
 
 jobs:
+  pacote:
+    name: Obter instalador da prévia privada
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    # A API de arquivos em rascunho exige permissão de publicação.
+    # Este job não baixa o código do repositório nem executa o instalador.
+    permissions:
+      contents: write
+    steps:
+      - name: Baixar e conferir o arquivo do rascunho
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/contents/ci/real26-windows.json?ref=$GITHUB_SHA" --jq .content | base64 -d > pacote.json
+          id=$(jq -er '.asset | numbers' pacote.json)
+          sha=$(jq -er '.sha256 | select(test("^[a-f0-9]{64}$"))' pacote.json)
+          gh api "repos/$GITHUB_REPOSITORY/releases/assets/$id" -H 'Accept: application/octet-stream' > real26-setup.exe
+          echo "$sha  real26-setup.exe" | sha256sum --check
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: instalador-windows
+          path: real26-setup.exe
+          retention-days: 1
+          if-no-files-found: error
+
   instalacao:
+    needs: pacote
     name: Instalação e recuperação em perfil limpo
     runs-on: windows-2025
     timeout-minutes: 25
@@ -20,17 +47,17 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - name: Conferir instalador da candidata
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: instalador-windows
+          path: ${{ runner.temp }}
+      - name: Verificar SHA-256 no Windows
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
           $pacote = Get-Content ci/real26-windows.json -Raw | ConvertFrom-Json
-          $id = [long]$pacote.asset
           $arquivo = Join-Path $env:RUNNER_TEMP 'real26-setup.exe'
-          gh api "repos/$env:GITHUB_REPOSITORY/releases/assets/$id" -H 'Accept: application/octet-stream' > $arquivo
-          if ($LASTEXITCODE -or (Get-FileHash $arquivo).Hash -ne $pacote.sha256) {
-            throw 'Não foi possível validar o instalador da candidata.'
+          if ((Get-FileHash $arquivo).Hash -ne $pacote.sha256) {
+            throw 'O instalador não corresponde ao manifesto.'
           }
       - name: Instalar, conferir atalhos e testar a recuperação
         shell: pwsh
