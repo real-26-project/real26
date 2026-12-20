@@ -85,6 +85,7 @@ def copiar_pacote(destino, binarios):
         shutil.copy2(arquivo, destino / "no-windows" / nome)
     for arquivo in ("COPYING", "README.pt-BR.md", "SECURITY.md"):
         shutil.copy2(RAIZ / arquivo, destino)
+    shutil.copy2(RAIZ / "doc/real26/privacidade.md", destino / "Privacidade.md")
 
 
 def manifesto(destino, arquivo):

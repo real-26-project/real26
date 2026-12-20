@@ -14,6 +14,8 @@ A testnet v3 começa em uma cadeia nova e usa endereços que começam com `r26v1
 
 ## Documentação da REAL-26
 
+[Code signing policy](doc/real26/assinatura.md) · [Privacidade da carteira Windows](doc/real26/privacidade.md)
+
 - [Guia de uso da carteira e da testnet](doc/real26/uso.md)
 - [Instalação do nó, compilação e testes](INSTALL.md)
 - [Guia de integração para corretoras e serviços de pagamento](doc/real26/integracao.md)

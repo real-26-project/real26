@@ -1,0 +1,165 @@
+name: Authenticode da carteira de teste
+
+on:
+  workflow_dispatch:
+    inputs:
+      solicitar:
+        description: Solicitar assinatura após os testes
+        type: boolean
+        required: true
+        default: false
+  pull_request:
+    paths:
+      - '.github/workflows/real26-signpath.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  compilar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - name: Compilar dependências e nó Windows x64
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake ninja-build pkgconf g++-mingw-w64-x86-64-posix
+          make -C depends HOST=x86_64-w64-mingw32 NO_QT=1 NO_ZMQ=1 NO_IPC=1 -j 4
+          git init "$RUNNER_TEMP/liboqs"
+          git -C "$RUNNER_TEMP/liboqs" fetch --depth 1 https://github.com/open-quantum-safe/liboqs.git 5a1a854b0dc9f2141bdc771c555ee60c37950183
+          git -C "$RUNNER_TEMP/liboqs" checkout --detach FETCH_HEAD
+          cmake -S "$RUNNER_TEMP/liboqs" -B oqs-build -G Ninja \
+            -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=x86_64 \
+            -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc-posix -DCMAKE_BUILD_TYPE=Release \
+            -DOQS_USE_OPENSSL=OFF -DOQS_BUILD_ONLY_LIB=ON -DOQS_MINIMAL_BUILD=SIG_ml_dsa_65 \
+            -DCMAKE_INSTALL_PREFIX="$RUNNER_TEMP/oqs"
+          cmake --build oqs-build --parallel 4
+          cmake --install oqs-build
+          cmake -S . -B build -G Ninja --toolchain depends/x86_64-w64-mingw32/toolchain.cmake \
+            -DBUILD_GUI=OFF -DBUILD_TESTS=OFF -DENABLE_IPC=OFF -DWITH_ZMQ=OFF \
+            -DREAL26_EXPERIMENTAL_MLDSA65=ON -DREAL26_BENCH_15M=OFF \
+            -Dliboqs_DIR="$RUNNER_TEMP/oqs/lib/cmake/liboqs" \
+            -DCMAKE_BUILD_TYPE=Release -DCMAKE_EXE_LINKER_FLAGS=-static
+          cmake --build build --target bitcoind bitcoin-cli --parallel 3
+          x86_64-w64-mingw32-strip build/bin/{bitcoind,bitcoin-cli}.exe
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: binarios-testnet
+          path: |
+            build/bin/bitcoind.exe
+            build/bin/bitcoin-cli.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  empacotar:
+    needs: compilar
+    runs-on: windows-2025
+    timeout-minutes: 35
+    outputs:
+      pacote: ${{ steps.envio.outputs.artifact-id }}
+      versao: ${{ steps.metadados.outputs.versao }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.14'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: binarios-testnet
+          path: bin
+      - name: Gerar o instalador e validar o produto
+        id: metadados
+        run: |
+          $nsis = "$env:RUNNER_TEMP\nsis\makensis.exe"
+          $arquivo = "$env:RUNNER_TEMP\nsis-3.13.exe"
+          $url = 'https://sourceforge.net/projects/nsis/files/NSIS%203/3.13/nsis-3.13-setup.exe/download'
+          $soma = 'DB9A1038BBC0E53FEF24F423FD609979BD578E942F1BE1198DB186D1C42652A3'
+          Invoke-WebRequest $url -OutFile $arquivo
+          if ((Get-FileHash $arquivo).Hash -ne $soma) {
+            $pagina = Get-Content $arquivo -Raw
+            $destino = [regex]::Match($pagina, 'url=(https://downloads\.sourceforge\.net/project/nsis/[^"]+)')
+            if (!$destino.Success) { throw 'Falha no download do NSIS.' }
+            Invoke-WebRequest ([Net.WebUtility]::HtmlDecode($destino.Groups[1].Value)) -OutFile $arquivo
+          }
+          if ((Get-FileHash $arquivo).Hash -ne $soma) { throw 'SHA-256 do NSIS incorreto.' }
+          7z x $arquivo "-o$env:RUNNER_TEMP\nsis" -y
+          if ($LASTEXITCODE -or !(Test-Path $nsis)) { throw 'NSIS indisponível.' }
+          $exe = 'releases/REAL-26-Testnet-Windows-x64.exe'
+          python carteira-desktop/gerar_instalador.py --binarios bin --makensis $nsis --saida $exe
+          if ($LASTEXITCODE) { throw 'Falha ao gerar o pacote.' }
+          $v = (Get-Item $exe).VersionInfo
+          if ($v.ProductName -cne 'REAL-26' -or $v.ProductVersion -notmatch '^\d+\.\d+\.\d+\.\d+$' -or
+              $v.FileVersion -ne $v.ProductVersion -or $v.FileDescription -notmatch 'testnet') {
+            throw 'Metadados incorretos.'
+          }
+          "versao=$($v.ProductVersion)" >> $env:GITHUB_OUTPUT
+      - name: Testar instalação e recuperação
+        run: |
+          $p = Start-Process releases/REAL-26-Testnet-Windows-x64.exe -ArgumentList '/S' -PassThru -Wait
+          if ($p.ExitCode) { throw 'Falha na instalação.' }
+          $dir = "$env:LOCALAPPDATA\Programs\REAL-26-Nativa"
+          Copy-Item carteira-desktop/testar_windows.py "$dir\carteira-desktop"
+          & "$dir\runtime\python.exe" -E -s -B -X utf8 "$dir\carteira-desktop\testar_windows.py" --binarios "$dir\no-windows"
+          if ($LASTEXITCODE) { throw 'Falha na recuperação.' }
+      - id: envio
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: instalador-sem-assinatura
+          path: releases/REAL-26-Testnet-Windows-x64.exe
+          if-no-files-found: error
+          retention-days: 1
+
+  assinar:
+    needs: empacotar
+    if: >-
+      github.event_name == 'workflow_dispatch' && inputs.solicitar &&
+      github.repository == 'real-26-project/real26' && github.ref == 'refs/heads/main' &&
+      vars.REAL26_SIGNPATH_ATIVO == 'sim'
+    environment: signpath-testnet
+    runs-on: windows-2025
+    timeout-minutes: 65
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Solicitar aprovação manual na SignPath
+        uses: SignPath/github-action-submit-signing-request@f6fab66967157cd0cb21458b70a4dcf0d0c273eb
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_POLICY_SLUG }}
+          artifact-configuration-slug: ${{ vars.SIGNPATH_ARTIFACT_SLUG }}
+          github-artifact-id: ${{ needs.empacotar.outputs.pacote }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3300
+          output-artifact-directory: assinado
+      - name: Conferir assinatura, certificado e versão
+        env:
+          ESPERADO: ${{ vars.SIGNPATH_CERT_SHA256 }}
+          VERSAO: ${{ needs.empacotar.outputs.versao }}
+        run: |
+          $exe = Get-Item assinado/REAL-26-Testnet-Windows-x64.exe
+          $s = Get-AuthenticodeSignature $exe.FullName
+          if ($s.Status -ne 'Valid' -or $s.SignatureType -ne 'Authenticode' -or !$s.TimeStamperCertificate) {
+            throw 'Assinatura ou carimbo de tempo inválido.'
+          }
+          if ($s.SignerCertificate.GetCertHashString('SHA256') -ne $env:ESPERADO -or
+              $exe.VersionInfo.ProductName -cne 'REAL-26' -or $exe.VersionInfo.ProductVersion -ne $env:VERSAO) {
+            throw 'Certificado ou produto inesperado.'
+          }
+          $hash = (Get-FileHash $exe.FullName).Hash.ToLowerInvariant()
+          "$hash  $($exe.Name)" | Set-Content "$($exe.FullName).sha256" -Encoding ascii
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: instalador-testnet-assinado
+          path: |
+            assinado/REAL-26-Testnet-Windows-x64.exe
+            assinado/REAL-26-Testnet-Windows-x64.exe.sha256
+          if-no-files-found: error
+          retention-days: 7
